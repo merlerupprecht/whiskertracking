@@ -2,8 +2,8 @@ import cv2 # edits single frames
 import numpy as np # save raw data as numpy array
 
 # Upload videos
-#input_video = "c:/Code/Test/OPI2661_20251007_1600_S8_P2_topcam_cut.mp4"
-input_video = "C:/Users/andreas/Documents/Neuroscience 2026/Labrotation/Urlaubsvideo_cut.mp4"
+input_video = "c:/Code/Test/OPI2661_20251007_1600_S8_P2_topcam_cut.mp4"
+#input_video = "C:/Users/andreas/Documents/Neuroscience 2026/Labrotation/Urlaubsvideo_cut.mp4"
 
 
 # Convert video in numpy array, frame by frame (decoded) 
@@ -52,7 +52,7 @@ plt.show()
 
 # visualize many frames next to each other
 
-frame_indices = [0,50,100,150]
+frame_indices = [0,1,2,3]
 
 fig, axes = plt.subplots(1,4,figsize=(16,4)) # saves total image in fig and list of 4 single plots in axes
 
