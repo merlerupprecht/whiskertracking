@@ -4,6 +4,8 @@ import numpy as np # save raw data as numpy array
 # Upload videos
 input_video = "c:/Code/Test/OPI2661_20251007_1600_S8_P2_topcam_cut.mp4"
 #input_video = "C:/Users/andreas/Documents/Neuroscience 2026/Labrotation/Urlaubsvideo_cut.mp4"
+# q:/JosephineTimm/fuerMerle/OPI2757_20261026_1535_S2_B2_frontcam.mp4
+# q:/JosephineTimm/fuerMerle/OPI2757_20261026_1535_S2_B2_topcam.mp4
 
 
 # Convert video in numpy array, frame by frame (decoded) 

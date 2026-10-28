@@ -20,7 +20,7 @@ cv2.destroyAllWindows()
 
 
 # cv2.createCLAHE to improve local contrast
-clahe = cv2.createCLAHE(clipLimit=3, tileGridSize=(8,8))
+clahe = cv2.createCLAHE(clipLimit=10, tileGridSize=(8,8))
 clahe_image = clahe.apply(region_of_interest_image)
 
 cv2.imshow('Original', region_of_interest_image)
@@ -38,11 +38,25 @@ cv2.waitKey(0)
 cv2.destroyAllWindows()
 
 
-# Frangi filter to detect continuous ridges
-frangi_image = frangi(blurred, sigmas=range(1,3), scale_step=0.5, black_ridges=True)
-norm_frangi = cv2.normalize(frangi_image, None, 0, 255, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
+# Top Hat Transform to extract smaller details
+kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (7,7))
+tophat_image = cv2.morphologyEx(blurred, cv2.MORPH_TOPHAT, kernel)
+blackhat_image = cv2.morphologyEx(blurred, cv2.MORPH_BLACKHAT, kernel)
+combined_tophat = np.maximum(blackhat_image, tophat_image)
 
 cv2.imshow('Original', blurred)
+cv2.imshow('Details extracted', combined_tophat)
+cv2.waitKey(0)
+cv2.destroyAllWindows()
+
+
+# Frangi filter to detect continuous ridges
+frangi_light = frangi(combined_tophat, sigmas=range(1,5), scale_step=0.2, black_ridges=False)
+frangi_dark = frangi(combined_tophat, sigmas=range(1,5), scale_step=0.2, black_ridges=True)
+frangi_combined = np.maximum(frangi_light, frangi_dark)
+norm_frangi = cv2.normalize(frangi_combined, None, 0, 255, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
+
+cv2.imshow('Original', combined_tophat)
 cv2.imshow('Filtered Whisker', norm_frangi)
 cv2.waitKey(0)
 cv2.destroyAllWindows()

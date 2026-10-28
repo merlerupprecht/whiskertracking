@@ -31,16 +31,6 @@ get_intensity(680,420)
 
 
 
-
-
-
-
-
-
-
-
-
-
 # mark features with intensities around [59,59,59] with tolerance of 10
 target_value = 59
 tolerance = 10
