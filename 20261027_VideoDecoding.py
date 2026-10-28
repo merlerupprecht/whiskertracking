@@ -2,7 +2,8 @@ import cv2 # edits single frames
 import numpy as np # save raw data as numpy array
 
 # Upload videos
-input_video = "c:/Code/Test/OPI2661_20251007_1600_S8_P2_topcam_cut.mp4"
+#input_video = "c:/Code/Test/OPI2661_20251007_1600_S8_P2_topcam_cut.mp4"
+input_video = "C:/Users/andreas/Documents/Neuroscience 2026/Labrotation/Urlaubsvideo_cut.mp4"
 
 
 # Convert video in numpy array, frame by frame (decoded) 
@@ -25,7 +26,46 @@ video = input_video
 
 video_array = video_to_np(video)
 
-print(video_array)
+#print(video_array)
 
 np.save("video_raw_data", video_array)
 
+
+
+# visualize frames with Matplotlib
+
+import matplotlib.pyplot as plt
+
+# check shape + how many frames the array contains
+
+print(video_array.shape) # output: [number_frames, height, width, channels]
+
+# select and visualize first frame
+
+first_frame = video_array[0] # [0] first frame, [-1] last frame => zero-based indexing
+
+plt.figure(figsize=(8,6))
+plt.imshow(first_frame, cmap='gray')
+plt.title("First Frame")
+plt.axis('off')
+plt.show()
+
+# visualize many frames next to each other
+
+frame_indices = [0,50,100,150]
+
+fig, axes = plt.subplots(1,4,figsize=(16,4)) # saves total image in fig and list of 4 single plots in axes
+
+# for loop connects 4 plot areas (axes) with 4 frame numbers (frame_indices)
+# ax is one plot area and idx is one index
+
+for ax, idx in zip(axes, frame_indices):    # first element of axes is assigned to ax, first element of frame_indices to idx
+    picture = video_array[idx]              # extracts only one frame
+    if picture.ndim == 3:                   # checks whether frame has 3 dimensions
+        ax.imshow(picture, cmap='gray')     # plots frame on area ax in gray
+    else:
+        ax.imshow(picture, cmap='gray')
+    ax.set_title(f"Frame {idx}")            # sets title for each single frame, f-string to have variables in text
+    ax.axis('off')                          # without axis numbers
+plt.tight_layout                            # plots all 4 pictures in one layout
+plt.show()
