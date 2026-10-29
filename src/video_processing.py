@@ -14,3 +14,6 @@ def cut_video(input_path: Path, output_path: Path, start_sec: float, end_sec: fl
             str(output_path)
     ]
 subprocess.run(cmd)
+
+# decode video into frames
+
