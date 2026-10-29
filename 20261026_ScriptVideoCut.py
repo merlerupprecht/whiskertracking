@@ -26,4 +26,3 @@ subprocess.run([
     "-i", input_path,
     "-c", "copy",           
     output_path])
-# error => requires different python version (3.12) => uv python pin 3.12
