@@ -7,8 +7,8 @@ input_path = "Data/Input_Videos/OPI2757_20261026_1535_S2_B2_frontcam.mp4"
 output_path = "Data/Input_Videos/OPI2757_20261026_1535_S2_B2_frontcam_cut.mp4"
 
 # start and endtime in seconds
-start_sec = 10
-ende_sec = 15
+start_sec = 600
+ende_sec = 603
 
 # imageio_ffmpeg is the python package 
 # "." = "look inside of" to find specific function
