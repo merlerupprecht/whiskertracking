@@ -12,7 +12,7 @@ def frame_whisker(frame, sigmas=np.arange(1.0 ,2.0 , 0.5)):
     combined_ROI = np.hstack((left, margin, right))
 
     clahe = cv2.createCLAHE(clipLimit=10, tileGridSize=(8,8))
-    blurred = cv2.GaussianBlur(clahe.apply(combined_ROI), (7,7), 0)
+    blurred = cv2.GaussianBlur(clahe.apply(combined_ROI), (5,5), 0)
 
     kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (7,7))
     tophat = cv2.morphologyEx(blurred, cv2.MORPH_TOPHAT, kernel)
@@ -32,7 +32,7 @@ def frame_whisker(frame, sigmas=np.arange(1.0 ,2.0 , 0.5)):
         width = min(w,h) if min(w,h) > 0 else 1
         aspect_ratio = length / width
 
-        if length > 30 and aspect_ratio > 3.3 and w > h * 1.2:
+        if length > 70 and aspect_ratio > 1.8 and w > h:
             cv2.drawContours(only_whisker, [cnt], -1, 255, thickness=cv2.FILLED)
 
     return combined_ROI, only_whisker
@@ -43,7 +43,7 @@ video_array = np.load("video_raw_data_OPI2757_front_24_28.npy")
 num_frames, height, width = video_array.shape[:3]
 
 # videowriter
-output_file = 'whisker_tracking_OPI2757_front_24_28_new.mp4'
+output_file = 'whisker_tracking_OPI2757_front_24_28_new_new_new.mp4'
 fps = 200 # framerate of original video
 fourcc = cv2.VideoWriter_fourcc(*'mp4v')
 video_writer = cv2.VideoWriter(output_file, fourcc, fps, (width, height))
