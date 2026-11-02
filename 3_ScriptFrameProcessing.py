@@ -15,10 +15,7 @@ def frame_whisker(frame, sigmas=np.arange(1.0 ,2.0 , 0.5)):
     blurred = cv2.GaussianBlur(clahe.apply(combined_ROI), (7,7), 0)
 
     kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (7,7))
-    tophat = np.maximum(
-        cv2.morphologyEx(blurred, cv2.MORPH_BLACKHAT, kernel),
-        cv2.morphologyEx(blurred, cv2.MORPH_TOPHAT, kernel)
-    )
+    tophat = cv2.morphologyEx(blurred, cv2.MORPH_TOPHAT, kernel)
 
     meijering_light = meijering(tophat, sigmas=sigmas, black_ridges=False, mode='reflect', cval=0)
     norm_mei = cv2.normalize(meijering_light, None, 0, 255, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
@@ -40,18 +37,13 @@ def frame_whisker(frame, sigmas=np.arange(1.0 ,2.0 , 0.5)):
 
     return combined_ROI, only_whisker
 
-# show 1 frame
-# frame_number = 100
-# image = np.load("video_raw_data_OPI2757_front.npy")[frame_number]
-# ROI_orig, whisker_only = frame_whisker(image)
-
 
 # load video array
 video_array = np.load("video_raw_data_OPI2757_front_24_28.npy")
 num_frames, height, width = video_array.shape[:3]
 
 # videowriter
-output_file = 'whisker_tracking_OPI2757_front.mp4'
+output_file = 'whisker_tracking_OPI2757_front_24_28_new.mp4'
 fps = 200 # framerate of original video
 fourcc = cv2.VideoWriter_fourcc(*'mp4v')
 video_writer = cv2.VideoWriter(output_file, fourcc, fps, (width, height))
