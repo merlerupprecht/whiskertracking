@@ -2,7 +2,7 @@ import cv2 # edits single frames
 import numpy as np # save raw data as numpy array
 
 # Upload videos
-input_video = "Data/Input_Videos/OPI2757_20261026_1535_S2_B2_frontcam_cut.mp4"
+input_video = "Data/Input_Videos/OPI2757_20261026_1535_S2_B2_frontcam_24_28_cut.mp4"
 
 # Convert video in numpy array, frame by frame (decoded) 
 # cv2.VideoCapture(import_video) opens the video file

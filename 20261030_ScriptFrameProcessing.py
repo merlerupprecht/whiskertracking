@@ -47,7 +47,7 @@ def frame_whisker(frame, sigmas=np.arange(1.0 ,2.0 , 0.5)):
 
 
 # load video array
-video_array = np.load("video_raw_data_OPI2757_front.npy")
+video_array = np.load("video_raw_data_OPI2757_front_24_28.npy")
 num_frames, height, width = video_array.shape[:3]
 
 # videowriter
@@ -56,7 +56,6 @@ fps = 200 # framerate of original video
 fourcc = cv2.VideoWriter_fourcc(*'mp4v')
 video_writer = cv2.VideoWriter(output_file, fourcc, fps, (width, height))
 
-kernel = np.ones((3, 3), np.uint8)
 
 for i in range(num_frames):
     frame = video_array[i]
