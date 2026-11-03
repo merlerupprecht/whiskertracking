@@ -32,18 +32,23 @@ def frame_whisker(frame, sigmas=np.arange(1.0 ,2.0 , 0.5)):
         width = min(w,h) if min(w,h) > 0 else 1
         aspect_ratio = length / width
 
-        if length > 70 and aspect_ratio > 1.8 and w > h:
+        if length > 30 and aspect_ratio > 3.2 and w > h:
             cv2.drawContours(only_whisker, [cnt], -1, 255, thickness=cv2.FILLED)
 
-    return combined_ROI, only_whisker
+    mask = np.ones(only_whisker.shape, dtype=np.uint8)
+    mask[178:207, :] = 0
+    mask[276:300, :] = 0
+    only_whisker_masked = cv2.bitwise_and(only_whisker, only_whisker, mask=mask)
+
+    return combined_ROI, only_whisker_masked
 
 
 # load video array
-video_array = np.load("video_raw_data_OPI2757_front_24_28.npy")
+video_array = np.load("video_raw_data_OPI2757_front_600_603.npy")
 num_frames, height, width = video_array.shape[:3]
 
 # videowriter
-output_file = 'whisker_tracking_OPI2757_front_24_28_new_new_new.mp4'
+output_file = 'whisker_tracking_OPI2757_front_600_603_masked.mp4'
 fps = 200 # framerate of original video
 fourcc = cv2.VideoWriter_fourcc(*'mp4v')
 video_writer = cv2.VideoWriter(output_file, fourcc, fps, (width, height))
