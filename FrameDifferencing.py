@@ -3,9 +3,8 @@ import glob
 import cv2
 import numpy as np
 
-
-input_folder = "Data/Cut"
-output_folder = "Data"
+input_folder = "Data/Input_Cut"
+output_folder = "Data/Frame_Differencing"
 os.makedirs(output_folder, exist_ok=True)
 
 # ROI
@@ -16,8 +15,8 @@ ROI_RIGHT_X = (1080, 1440)
 
 
 clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
-MOTION_THRESHOLD = 18
-OVERLAY_COLOR = (0, 0, 255)  # Leuchtendes Grün (B, G, R)
+MOTION_THRESHOLD = 10
+OVERLAY_COLOR = (0, 0, 255)
 
 def get_enhanced_gray(crop_bgr): # CLAHE filter
     gray = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY)
@@ -40,7 +39,6 @@ fourcc = cv2.VideoWriter_fourcc(*'mp4v')
 for video_path in input_videos:
     filename = os.path.basename(video_path)
     output_path = os.path.join(output_folder, f"overlay_{filename}")
-    
     cap = cv2.VideoCapture(video_path)
     fps = cap.get(cv2.CAP_PROP_FPS)
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
@@ -50,7 +48,6 @@ for video_path in input_videos:
     if not ret:
         cap.release()
         continue
-        
     out = cv2.VideoWriter(output_path, fourcc, fps, (width, height))
     
     # ROIs 1st frame = reference
@@ -62,23 +59,20 @@ for video_path in input_videos:
         ret, frame = cap.read()
         if not ret:
             break
-            
+
         # Crop both ROIs + CLAHE filter
         crop_left = frame[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]]
         crop_right = frame[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]]
         curr_gray_left = get_enhanced_gray(crop_left)
         curr_gray_right = get_enhanced_gray(crop_right)
-        
         # motion mask
         mask_left = get_motion_mask(prev_gray_left, curr_gray_left)
         mask_right = get_motion_mask(prev_gray_right, curr_gray_right)
-        
         # Copy original frame + overlay ROI movement
         output_frame = frame.copy()
         output_frame[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]][mask_left > 0] = OVERLAY_COLOR
         output_frame[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]][mask_right > 0] = OVERLAY_COLOR
         out.write(output_frame)
-        
         # new reference frames
         prev_gray_left = curr_gray_left
         prev_gray_right = curr_gray_right
