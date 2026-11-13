@@ -17,7 +17,7 @@ ROI_RIGHT_X = (1080, 1440)
 
 clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
 MOTION_THRESHOLD = 18
-OVERLAY_COLOR = (0, 255, 0)  # Leuchtendes Grün (B, G, R)
+OVERLAY_COLOR = (0, 0, 255)  # Leuchtendes Grün (B, G, R)
 
 def get_enhanced_gray(crop_bgr): # CLAHE filter
     gray = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY)

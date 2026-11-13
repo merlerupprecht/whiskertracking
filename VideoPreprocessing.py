@@ -70,7 +70,7 @@ for video_path in input_videos:
    cap.release()
    output_left.release()
    output_right.release()
-   print(f"  -> Done: {base_name}_left.mp4") # control step
-   print(f"  -> Done: {base_name}_right_flipped.mp4\n")
+   print(f"Done: {base_name}_left.mp4") # control step
+   print(f"Done: {base_name}_right_flipped.mp4\n")
 
 print("Video processing done")
