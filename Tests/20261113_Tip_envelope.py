@@ -17,7 +17,9 @@ ROI_RIGHT_X = (1080, 1440)
 
 # Parameters + Functions
 clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
-MOTION_THRESHOLD = 8
+MOTION_THRESHOLD = 10
+MAX_GAP = 25
+INNER_MARGIN = 25
 OVERLAY_COLOR = (0, 0, 255)
 LINE_COLOR = (255, 255, 0)
 
@@ -65,7 +67,7 @@ input_videos = []
 for ext in ("*.mp4"):
    input_videos.extend(glob.glob(os.path.join(input_folder, ext)))
 
-fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+fourcc = cv2.VideoWriter_fourcc("*mp4v",)
 
 for video_path in input_videos:
    filename = os.path.basename(video_path)
