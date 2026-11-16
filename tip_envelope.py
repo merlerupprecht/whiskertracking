@@ -7,6 +7,7 @@ input_folder = "Data/Input_Cut"
 output_folder = "Data"
 os.makedirs(output_folder, exist_ok=True)
 
+
 # ROI
 ROI_LEFT_Y = (240, 820)
 ROI_LEFT_X = (0, 360)
@@ -14,6 +15,7 @@ ROI_RIGHT_Y = (240, 820)
 ROI_RIGHT_X = (1080, 1440)
 
 
+# Parameters + Functions
 clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
 MOTION_THRESHOLD = 8
 OVERLAY_COLOR = (0, 0, 255)
@@ -34,22 +36,16 @@ def get_outer_tip_envelope(mask, side="left"):
    tips = []
    for label_id in range(1, num_labels):
         if stats[label_id, cv2.CC_STAT_AREA] < 10:
-           continue
-           
-        ys, xs = np.where(labels == label_id)
-       
+           continue           
+        ys, xs = np.where(labels == label_id)       
         if side == "left":
            idx = np.argmin(xs)
         else:
-           idx = np.argmax(xs)
-           
+           idx = np.argmax(xs)           
         tips.append((xs[idx], ys[idx]))
-
    if len(tips) < 2:
        return None
-
-   tips.sort(key=lambda p: p[1])
-   
+   tips.sort(key=lambda p: p[1])   
    hull = []
    for p in tips:
        while len(hull) >= 2:
@@ -61,8 +57,8 @@ def get_outer_tip_envelope(mask, side="left"):
            else:
                break
        hull.append(p)
-
    return np.array(hull, dtype=np.int32)
+
 
 # Video processing
 input_videos = []
@@ -89,7 +85,7 @@ for video_path in input_videos:
    
    prev_gray_left = get_enhanced_gray(first_frame[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]])
    prev_gray_right = get_enhanced_gray(first_frame[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]])
-   
+
    out.write(first_frame)
    
    while cap.isOpened():

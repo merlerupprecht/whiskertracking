@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 
 input_folder = "Data/Input_Cut"
-output_folder = "Data/Frame_Differencing"
+output_folder = "Data"
 os.makedirs(output_folder, exist_ok=True)
 
 # ROI
@@ -38,6 +38,7 @@ fourcc = cv2.VideoWriter_fourcc(*'mp4v')
 
 for video_path in input_videos:
     filename = os.path.basename(video_path)
+    base_name = os.path.splitext(filename)[0]
     output_path = os.path.join(output_folder, f"overlay_{filename}")
     cap = cv2.VideoCapture(video_path)
     fps = cap.get(cv2.CAP_PROP_FPS)
@@ -53,6 +54,8 @@ for video_path in input_videos:
     # ROIs 1st frame = reference
     prev_gray_left = get_enhanced_gray(first_frame[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]])
     prev_gray_right = get_enhanced_gray(first_frame[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]])
+    masks_left_list = []         # optional to save frames in numpy array
+    masks_right_list = []
     out.write(first_frame)
     
     while cap.isOpened():
@@ -68,6 +71,9 @@ for video_path in input_videos:
         # motion mask
         mask_left = get_motion_mask(prev_gray_left, curr_gray_left)
         mask_right = get_motion_mask(prev_gray_right, curr_gray_right)
+        # optional to save frames in numpy array
+        masks_left_list.append((mask_left > 0).astype(np.uint8))
+        masks_right_list.append((mask_right > 0).astype(np.uint8))
         # Copy original frame + overlay ROI movement
         output_frame = frame.copy()
         output_frame[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]][mask_left > 0] = OVERLAY_COLOR
@@ -80,5 +86,8 @@ for video_path in input_videos:
     cap.release()
     out.release()
     print(f"Saved: {output_path}\n")                                        # control step
+
+    np.save(os.path.join(output_folder, f"{base_name}_binary_left.npy"), np.array(masks_left_list, dtype=np.uint8))           # optional to save frames in numpy array
+    np.save(os.path.join(output_folder, f"{base_name}_binary_right.npy"), np.array(masks_right_list, dtype=np.uint8))
 
 print("Done")
