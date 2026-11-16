@@ -1,5 +1,6 @@
 import os
 import glob
+import csv
 import cv2
 import numpy as np
 
@@ -87,7 +88,9 @@ fourcc = cv2.VideoWriter_fourcc(*'mp4v')
 
 for video_path in input_videos:
    filename = os.path.basename(video_path)
+   base_name = os.path.splitext(filename)[0]
    output_path = os.path.join(output_folder, f"roi_tracing_{filename}")
+   csv_path = os.path.join(output_folder, f"tips_coordinates_{base_name}.csv")
 
    cap = cv2.VideoCapture(video_path)
    fps = cap.get(cv2.CAP_PROP_FPS)
@@ -105,39 +108,48 @@ for video_path in input_videos:
    prev_gray_right = get_enhanced_gray(first_frame[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]])
 
    out.write(np.zeros((height, width, 3), dtype=np.uint8))
-   print(f"Verarbeite Video: {filename} ...")
 
-   while cap.isOpened():
-       ret, frame = cap.read()
-       if not ret:
-           break
-
-       crop_left = frame[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]]
-       crop_right = frame[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]]
-
-       curr_gray_left = get_enhanced_gray(crop_left)
-       curr_gray_right = get_enhanced_gray(crop_right)
-
-       raw_mask_left = get_motion_mask(prev_gray_left, curr_gray_left)
-       raw_mask_right = get_motion_mask(prev_gray_right, curr_gray_right)
-
-       tips_left, clean_left = trace_whiskers_from_inside(raw_mask_left, side="left", max_gap=MAX_GAP, inner_margin=INNER_MARGIN)
-       tips_right, clean_right = trace_whiskers_from_inside(raw_mask_right, side="right", max_gap=MAX_GAP, inner_margin=INNER_MARGIN)
-
-       vis_left = visualize_side(raw_mask_left, clean_left, tips_left)
-       vis_right = visualize_side(raw_mask_right, clean_right, tips_right)
+   with open(csv_path, mode="w", newline="", encoding="utf-8") as csv_file:
+       writer = csv.writer(csv_file)
+       writer.writerow(["frame", "side", "tip_index", "x_global", "y_global"])
+       frame_idx = 1
        
-       black_canvas = np.zeros((height, width, 3), dtype=np.uint8)
-       black_canvas[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]] = vis_left
-       black_canvas[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]] = vis_right
+       while cap.isOpened():
+           ret, frame = cap.read()
+           if not ret:
+               break
+           
+           crop_left = frame[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]]
+           crop_right = frame[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]]
+           
+           curr_gray_left = get_enhanced_gray(crop_left)
+           curr_gray_right = get_enhanced_gray(crop_right)
+           
+           raw_mask_left = get_motion_mask(prev_gray_left, curr_gray_left)
+           raw_mask_right = get_motion_mask(prev_gray_right, curr_gray_right)
+           
+           tips_left, clean_left = trace_whiskers_from_inside(raw_mask_left, side="left", max_gap=MAX_GAP, inner_margin=INNER_MARGIN)
+           tips_right, clean_right = trace_whiskers_from_inside(raw_mask_right, side="right", max_gap=MAX_GAP, inner_margin=INNER_MARGIN)
 
-       out.write(black_canvas)
-
-       prev_gray_left = curr_gray_left
-       prev_gray_right = curr_gray_right
-
+           for idx, (lx, ly) in enumerate(tips_left):
+               writer.writerow([frame_idx, "left", idx, lx + ROI_LEFT_X[0], ly + ROI_LEFT_Y[0]])
+           for idx, (rx, ry) in enumerate(tips_right):
+               writer.writerow([frame_idx, "right", idx, rx + ROI_RIGHT_X[0], ry + ROI_RIGHT_Y[0]])
+           
+           vis_left = visualize_side(raw_mask_left, clean_left, tips_left)
+           vis_right = visualize_side(raw_mask_right, clean_right, tips_right)
+           
+           black_canvas = np.zeros((height, width, 3), dtype=np.uint8)
+           black_canvas[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]] = vis_left
+           black_canvas[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]] = vis_right
+           
+           out.write(black_canvas)
+           prev_gray_left = curr_gray_left
+           prev_gray_right = curr_gray_right
+           frame_idx = frame_idx + 1
    cap.release()
    out.release()
-   print(f"--> Gespeichert: {output_path}\n")
+   print(f"Video saved: {output_path}")
+   print(f"CSV saved: {csv_path}\n")
 
 print("Done")
