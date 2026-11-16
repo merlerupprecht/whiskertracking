@@ -66,7 +66,6 @@ def trace_whiskers_from_inside(binary_mask, side="left", max_gap=25, inner_margi
    return tips, valid_whiskers_mask
 
 def visualize_side(raw_mask, clean_mask, tips):
-   """Erzeugt die schwarze ROI-Ansicht mit Rot (Rauschen), Grün (Whisker) und Blau (Spitzen)."""
    vis = np.zeros((raw_mask.shape[0], raw_mask.shape[1], 3), dtype=np.uint8)
    # noise in red
    vis[(raw_mask > 0) & (clean_mask == 0)] = (0, 0, 255)
