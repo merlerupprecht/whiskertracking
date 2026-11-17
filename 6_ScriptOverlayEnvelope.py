@@ -1,10 +1,24 @@
 import os
 import glob
 import cv2
+import csv
+import argparse
 import numpy as np
 
-input_folder = "Data/Input_Cut"
-output_folder = "Data"
+# Arguments
+parser = argparse.ArgumentParser()
+parser.add_argument("-th", "--motion_threshold", type=int, default=8)
+parser.add_argument("-gap", "--max_gap", type=int, default=25)
+parser.add_argument("-im", "--inner_margin", type=int, default=25)
+parser.add_argument("--input_folder", type=str, default="Data/Input_Cut")
+parser.add_argument("--output_folder", type=str, default="Data")
+
+args = parser.parse_args()
+MOTION_THRESHOLD = args.motion_threshold
+MAX_GAP = args.max_gap
+INNER_MARGIN = args.inner_margin
+input_folder = args.input_folder
+output_folder = args.output_folder
 os.makedirs(output_folder, exist_ok=True)
 
 # ROI
@@ -15,11 +29,8 @@ ROI_RIGHT_X = (1080, 1440)
 
 # Parameters + Functions
 clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
-MOTION_THRESHOLD = 8
 OVERLAY_COLOR = (0, 0, 255)   
 LINE_COLOR = (255, 0, 0)   
-MAX_GAP = 25      
-INNER_MARGIN = 25
 
 def get_enhanced_gray(crop_bgr):
    gray = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY)
@@ -37,16 +48,13 @@ def get_outer_tip_envelope(mask, side="left", max_gap=5, inner_margin=35):
    bridged = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, bridge_kernel)
    
    num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(bridged, connectivity=8)
-   
    tips = []
    clean_mask = np.zeros_like(mask)
    
    for label_id in range(1, num_labels):
        if stats[label_id, cv2.CC_STAT_AREA] < 10:
-           continue
-           
-       ys, xs = np.where(labels == label_id)
-       
+           continue           
+       ys, xs = np.where(labels == label_id)       
        if side == "left":
            if np.max(xs) >= (w - inner_margin):
                comp = (labels == label_id) & (mask > 0)
@@ -62,13 +70,11 @@ def get_outer_tip_envelope(mask, side="left", max_gap=5, inner_margin=35):
                real_ys, real_xs = np.where(comp)
                if len(real_xs) > 0:
                    idx = np.argmax(real_xs)
-                   tips.append((real_xs[idx], real_ys[idx]))
-                   
+                   tips.append((real_xs[idx], real_ys[idx]))                   
    if len(tips) < 2:
-       return None, clean_mask
+       return None, clean_mask, tips
        
-   tips.sort(key=lambda p: p[1])
-   
+   tips.sort(key=lambda p: p[1])   
    hull = []
    for p in tips:
        while len(hull) >= 2:
@@ -79,9 +85,8 @@ def get_outer_tip_envelope(mask, side="left", max_gap=5, inner_margin=35):
                hull.pop()
            else:
                break
-       hull.append(p)
-       
-   return np.array(hull, dtype=np.int32), clean_mask
+       hull.append(p)       
+   return np.array(hull, dtype=np.int32), clean_mask, tips
 
 
 # Video processing
@@ -93,7 +98,10 @@ fourcc = cv2.VideoWriter_fourcc(*'mp4v')
 
 for video_path in input_videos:
    filename = os.path.basename(video_path)
-   output_path = os.path.join(output_folder, f"tips_envelope_{filename}")
+   base_name = os.path.splitext(filename)[0]
+   parameter_tag = f"th{MOTION_THRESHOLD}_gap{MAX_GAP}_im{INNER_MARGIN}"
+   output_path = os.path.join(output_folder, f"tips_envelope_{parameter_tag}_{filename}")
+   csv_path = os.path.join(output_folder, f"tips_coordinates_{parameter_tag}_{base_name}.csv")
    
    cap = cv2.VideoCapture(video_path)
    fps = cap.get(cv2.CAP_PROP_FPS)
@@ -105,53 +113,61 @@ for video_path in input_videos:
        cap.release()
        continue
        
-   out = cv2.VideoWriter(output_path, fourcc, fps, (width, height))
-   
+   out = cv2.VideoWriter(output_path, fourcc, fps, (width, height))   
    prev_gray_left = get_enhanced_gray(first_frame[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]])
    prev_gray_right = get_enhanced_gray(first_frame[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]])
-
    out.write(first_frame)
-   
-   while cap.isOpened():
-       ret, frame = cap.read()
-       if not ret:
-           break
+
+   with open(csv_path, mode="w", newline="", encoding="utf-8") as csv_file: 
+     writer = csv.writer(csv_file)
+     writer.writerow(["frame", "side", "tip_index", "x_global", "y_global"])
+     frame_idx = 1
+        
+     while cap.isOpened():
+         ret, frame = cap.read()
+         if not ret:
+             break
+         crop_left = frame[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]]
+         crop_right = frame[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]]
+       
+         curr_gray_left = get_enhanced_gray(crop_left)
+         curr_gray_right = get_enhanced_gray(crop_right)
+       
+         raw_mask_left = get_motion_mask(prev_gray_left, curr_gray_left)                             
+         raw_mask_right = get_motion_mask(prev_gray_right, curr_gray_right)
+       
+         # Filtered whisker mask + convex hull
+         line_left, clean_mask_left, tips_left = get_outer_tip_envelope(raw_mask_left, side="left", max_gap=MAX_GAP, inner_margin=INNER_MARGIN)
+         line_right, clean_mask_right, tips_right = get_outer_tip_envelope(raw_mask_right, side="right", max_gap=MAX_GAP, inner_margin=INNER_MARGIN)
+
+         for idx, (lx, ly) in enumerate(tips_left):
+             writer.writerow([frame_idx, "left", idx, lx + ROI_LEFT_X[0], ly + ROI_LEFT_Y[0]])
+         for idx, (rx, ry) in enumerate(tips_right):
+             writer.writerow([frame_idx, "right", idx, rx + ROI_RIGHT_X[0], ry + ROI_RIGHT_Y[0]])
+       
+         output_frame = frame.copy()
+         # only whisker red
+         output_frame[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]][clean_mask_left > 0] = OVERLAY_COLOR
+         output_frame[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]][clean_mask_right > 0] = OVERLAY_COLOR
+       
+         if line_left is not None:
+             line_left[:, 0] += ROI_LEFT_X[0]
+             line_left[:, 1] += ROI_LEFT_Y[0]
+             cv2.polylines(output_frame, [line_left], isClosed=False, color=LINE_COLOR, thickness=2)           
+         if line_right is not None:
+             line_right[:, 0] += ROI_RIGHT_X[0]
+             line_right[:, 1] += ROI_RIGHT_Y[0]
+             cv2.polylines(output_frame, [line_right], isClosed=False, color=LINE_COLOR, thickness=2)
            
-       crop_left = frame[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]]
-       crop_right = frame[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]]
+         out.write(output_frame)
        
-       curr_gray_left = get_enhanced_gray(crop_left)
-       curr_gray_right = get_enhanced_gray(crop_right)
-       
-       raw_mask_left = get_motion_mask(prev_gray_left, curr_gray_left)
-       raw_mask_right = get_motion_mask(prev_gray_right, curr_gray_right)
-       
-       # Filtered whisker mask + convex hull
-       line_left, clean_mask_left = get_outer_tip_envelope(raw_mask_left, side="left", max_gap=MAX_GAP, inner_margin=INNER_MARGIN)
-       line_right, clean_mask_right = get_outer_tip_envelope(raw_mask_right, side="right", max_gap=MAX_GAP, inner_margin=INNER_MARGIN)
-       
-       output_frame = frame.copy()
-       # only whisker red
-       output_frame[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]][clean_mask_left > 0] = OVERLAY_COLOR
-       output_frame[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]][clean_mask_right > 0] = OVERLAY_COLOR
-       
-       if line_left is not None:
-           line_left[:, 0] += ROI_LEFT_X[0]
-           line_left[:, 1] += ROI_LEFT_Y[0]
-           cv2.polylines(output_frame, [line_left], isClosed=False, color=LINE_COLOR, thickness=2)
-           
-       if line_right is not None:
-           line_right[:, 0] += ROI_RIGHT_X[0]
-           line_right[:, 1] += ROI_RIGHT_Y[0]
-           cv2.polylines(output_frame, [line_right], isClosed=False, color=LINE_COLOR, thickness=2)
-           
-       out.write(output_frame)
-       
-       prev_gray_left = curr_gray_left
-       prev_gray_right = curr_gray_right
+         prev_gray_left = curr_gray_left
+         prev_gray_right = curr_gray_right
+         frame_idx = frame_idx + 1
        
    cap.release()
    out.release()
-   print(f"Saved: {output_path}\n")
+   print(f"Video saved: {output_path}")
+   print(f"CSV saved: {csv_path}\n")
 
 print("Done")
