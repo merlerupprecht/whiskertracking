@@ -4,22 +4,30 @@ import cv2
 import csv
 import argparse
 import numpy as np
+import matplotlib.pyplot as plt
 
 # Arguments
 parser = argparse.ArgumentParser()
 parser.add_argument("-th", "--motion_threshold", type=int, default=8)
 parser.add_argument("-gap", "--max_gap", type=int, default=25)
 parser.add_argument("-im", "--inner_margin", type=int, default=25)
+parser.add_argument("-wr", "--max_white_ratio", type=int, default=0.04)
 parser.add_argument("--input_folder", type=str, default="Data/Input_Cut")
 parser.add_argument("--output_folder", type=str, default="Data")
+parser.add_argument("--video", type=str, default=None)
+parser.add_argument("--num_threads", type=int, default=0)
 
 args = parser.parse_args()
 MOTION_THRESHOLD = args.motion_threshold
 MAX_GAP = args.max_gap
 INNER_MARGIN = args.inner_margin
+MAX_WHITE_RATIO = args.max_white_ratio
 input_folder = args.input_folder
 output_folder = args.output_folder
 os.makedirs(output_folder, exist_ok=True)
+
+if args.num_threads > 0:
+    cv2.setNumThreads(args.num_threads)
 
 # ROI
 ROI_LEFT_Y = (240, 820)
@@ -41,6 +49,9 @@ def get_motion_mask(prev_gray, curr_gray):
    diff = cv2.absdiff(curr_gray, prev_gray)
    _, mask = cv2.threshold(diff, MOTION_THRESHOLD, 255, cv2.THRESH_BINARY)
    return mask
+
+def get_white_pixel_ratio(mask):
+    return np.count_nonzero(mask)/mask.size
 
 def get_outer_tip_envelope(mask, side="left", max_gap=5, inner_margin=35):
    h, w = mask.shape
@@ -91,8 +102,11 @@ def get_outer_tip_envelope(mask, side="left", max_gap=5, inner_margin=35):
 
 # Video processing
 input_videos = []
-for ext in ("*.mp4",):
-   input_videos.extend(glob.glob(os.path.join(input_folder, ext)))
+if args.video:
+    input_videos.append(args.video)
+else:
+    for ext in ("*.mp4",):
+        input_videos.extend(glob.glob(os.path.join(input_folder, ext)))
 
 fourcc = cv2.VideoWriter_fourcc(*'mp4v')
 
@@ -120,8 +134,11 @@ for video_path in input_videos:
 
    with open(csv_path, mode="w", newline="", encoding="utf-8") as csv_file: 
      writer = csv.writer(csv_file)
-     writer.writerow(["frame", "side", "tip_index", "x_global", "y_global"])
+     writer.writerow(["frame", "side", "tip_index", "x_global", "y_global", "pixel_ratio"])
      frame_idx = 1
+
+     ratios_left = []
+     ratios_right = []
         
      while cap.isOpened():
          ret, frame = cap.read()
@@ -135,15 +152,28 @@ for video_path in input_videos:
        
          raw_mask_left = get_motion_mask(prev_gray_left, curr_gray_left)                             
          raw_mask_right = get_motion_mask(prev_gray_right, curr_gray_right)
-       
-         # Filtered whisker mask + convex hull
+
          line_left, clean_mask_left, tips_left = get_outer_tip_envelope(raw_mask_left, side="left", max_gap=MAX_GAP, inner_margin=INNER_MARGIN)
          line_right, clean_mask_right, tips_right = get_outer_tip_envelope(raw_mask_right, side="right", max_gap=MAX_GAP, inner_margin=INNER_MARGIN)
 
-         for idx, (lx, ly) in enumerate(tips_left):
-             writer.writerow([frame_idx, "left", idx, lx + ROI_LEFT_X[0], ly + ROI_LEFT_Y[0]])
-         for idx, (rx, ry) in enumerate(tips_right):
-             writer.writerow([frame_idx, "right", idx, rx + ROI_RIGHT_X[0], ry + ROI_RIGHT_Y[0]])
+         ratio_left = get_white_pixel_ratio(clean_mask_left)
+         ratio_right = get_white_pixel_ratio(clean_mask_right)
+
+         ratios_left.append(ratio_left * 100)                           # only for plot
+         ratios_right.append(ratio_right * 100)                         # only for plot
+
+         if ratio_left <= MAX_WHITE_RATIO:
+             for idx, (lx, ly) in enumerate(tips_left):
+                 writer.writerow([frame_idx, "left", idx, lx + ROI_LEFT_X[0], ly + ROI_LEFT_Y[0], ratio_left])
+         else:
+             line_left = None
+             clean_mask_left = np.zeros_like(raw_mask_left)
+         if ratio_right <= MAX_WHITE_RATIO:
+             for idx, (rx, ry) in enumerate(tips_right):
+                 writer.writerow([frame_idx, "right", idx, rx + ROI_RIGHT_X[0], ry + ROI_RIGHT_Y[0], ratio_right])
+         else:
+             line_right = None
+             clean_mask_right = np.zeros_like(raw_mask_right)
        
          output_frame = frame.copy()
          # only whisker red
@@ -169,5 +199,20 @@ for video_path in input_videos:
    out.release()
    print(f"Video saved: {output_path}")
    print(f"CSV saved: {csv_path}\n")
+   
+   plt.figure(figsize=(14, 5))
+   plt.plot(ratios_left, label="ROI Left", color="royalblue", alpha=0.8, linewidth=1)
+   plt.plot(ratios_right, label="ROI Right", color="darkorange", alpha=0.8, linewidth=1)
+   plt.axhline(y=MAX_WHITE_RATIO * 100, color="red", linestyle="--", linewidth=1.5, label=f"Threshold ({MAX_WHITE_RATIO*100:.1f} %)")
+   plt.title(f"White pixel ratio – {base_name}")
+   plt.xlabel("Frame")
+   plt.ylabel("Amount of white pixels (%)")
+   plt.legend(loc="upper right")
+   plt.grid(True, alpha=0.3)
+   plt.tight_layout()
+   plot_path = os.path.join(output_folder, f"white_ratio_{parameter_tag}_{base_name}.png")
+   plt.savefig(plot_path, dpi=150)
+   plt.close()
+   print(f"Plot saved: {plot_path}")
 
 print("Done")
