@@ -99,6 +99,73 @@ def get_outer_tip_envelope(mask, side="left", max_gap=5, inner_margin=35):
        hull.append(p)       
    return np.array(hull, dtype=np.int32), clean_mask, tips
 
+def save_run_info_txt(
+        txt_path,
+        video_path,
+        csv_path,
+        fps,
+        width,
+        height,
+        motion_threshold,
+        max_gap,
+        inner_margin,
+        max_white_ratio,
+        roi_left_x,
+        roi_left_y,
+        roi_right_x,
+        roi_right_y,
+        total_frames,
+        dropped_left,
+        dropped_right,
+        dropped_any,
+):
+    pct_left = (dropped_left / total_frames * 100) if total_frames > 0 else 0.0
+    pct_right = (dropped_right / total_frames * 100) if total_frames > 0 else 0.0
+    pct_any = (dropped_any / total_frames * 100) if total_frames > 0 else 0.0
+    content = f"""====================================================
+WHISKER TRACKING RUN DOCUMENTATION & PARAMETERS
+====================================================
+    
+1. FILES
+_____________________________________
+- Input Video: {video_path}
+- Resolution: {width} x {height} px @ {fps:.2} FPS
+- Output CSV file: {csv_path}
+_____________________________________
+
+2. PIPELINE
+_____________________________________
+1) Cropping ROI: Extracted left and right region of interest from each video frame (regions of whisker tips)
+2) Contrast enhancement + smoothing: Applied CLAHE contrast enhancement (clipLimit=3.0, tileGridSize=8x8) and gaussian smoothing (3x3 kernel)
+3) Motion detection (Frame Differencing): Calculated absolute grayscale differences (absdiff) from frame to frame. Pixels with intensity changes > motion_threshold were binarized as motion
+4) Inside to outside filter + tip extraction: Stitched horizontal gaps (< max_gap) along whiskers. Only connected components (>= 10 px) reaching into the inner margin (inner_margin) were counted as real whiskers. The outermost point of each real component was extracted as a whisker tip
+5) Filter (white pixel ratio): If the ratio of white pixels exceeded max_white_ratio, that side was discarded for the respective frame
+6) Coordinate export: Real whisker tip coordinates were converted into global frame coordinates (x_global, y_global) and saved to the CSV file
+7) Output video: Highlighted the whisker pixels in red and drew an outer tip envelope (convex hull) as a blue line on each frame before exporting the overlay video as mp4
+_____________________________________
+
+3. PARAMETERS
+_____________________________________
+- ROI Left:           x = {roi_left_x}, y = {roi_left_y}
+- ROI Right:          x = {roi_right_x}, y = {roi_right_y}
+- motion_threshold:   {motion_threshold} (minimum grayscale difference between consecutive frames to detect motion)
+- max_gap:            {max_gap} px (maximum horizontal gap closed along a whisker)
+- inner_margin:       {inner_margin} px (distance from the inner ROI border a whisker must reach)
+- max_white_ratio:    {max_white_ratio} ({max_white_ratio * 100} % maximum allowed white pixel ratio in binarized and filtered mask)
+_____________________________________
+
+4. FILTERING (white pixel ratio) SUMMARY
+_____________________________________
+- Total number of processed frames: {total_frames}
+- Dropped frames (left): {dropped_left} ({pct_left:.2f} %)
+- Dropped frames (right): {dropped_right} ({pct_right:.2f} %)
+- Dropped frames (>= one side): {dropped_any} ({pct_any:.2f} %)
+
+====================================================
+"""
+    with open(txt_path, mode="w", encoding="utf-8") as f:
+        f.write(content)
+        
 
 # Video processing
 input_videos = []
@@ -132,9 +199,14 @@ for video_path in input_videos:
    prev_gray_right = get_enhanced_gray(first_frame[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]])
    out.write(first_frame)
 
+   total_processed_frames = 0
+   dropped_left = 0
+   dropped_right = 0
+   dropped_any = 0
+
    with open(csv_path, mode="w", newline="", encoding="utf-8") as csv_file: 
      writer = csv.writer(csv_file)
-     writer.writerow(["frame", "side", "tip_index", "x_global", "y_global", "pixel_ratio"])
+     writer.writerow(["frame", "side", "tip_index", "x_global", "y_global"])
      frame_idx = 1
 
      ratios_left = []
@@ -159,18 +231,28 @@ for video_path in input_videos:
          ratio_left = get_white_pixel_ratio(clean_mask_left)
          ratio_right = get_white_pixel_ratio(clean_mask_right)
 
+         total_processed_frames = total_processed_frames + 1                    # count dropped frames
+         left_ok = ratio_left <= MAX_WHITE_RATIO
+         right_ok = ratio_right <= MAX_WHITE_RATIO
+         if not left_ok:
+             dropped_left = dropped_left + 1
+         if not right_ok:
+             dropped_right = dropped_right + 1
+         if not left_ok or not right_ok:
+             dropped_any = dropped_any + 1
+
          ratios_left.append(ratio_left * 100)                           # only for plot
          ratios_right.append(ratio_right * 100)                         # only for plot
 
-         if ratio_left <= MAX_WHITE_RATIO:
+         if left_ok:
              for idx, (lx, ly) in enumerate(tips_left):
-                 writer.writerow([frame_idx, "left", idx, lx + ROI_LEFT_X[0], ly + ROI_LEFT_Y[0], ratio_left])
+                 writer.writerow([frame_idx, "left", idx, lx + ROI_LEFT_X[0], ly + ROI_LEFT_Y[0]])
          else:
              line_left = None
              clean_mask_left = np.zeros_like(raw_mask_left)
-         if ratio_right <= MAX_WHITE_RATIO:
+         if right_ok:
              for idx, (rx, ry) in enumerate(tips_right):
-                 writer.writerow([frame_idx, "right", idx, rx + ROI_RIGHT_X[0], ry + ROI_RIGHT_Y[0], ratio_right])
+                 writer.writerow([frame_idx, "right", idx, rx + ROI_RIGHT_X[0], ry + ROI_RIGHT_Y[0]])
          else:
              line_right = None
              clean_mask_right = np.zeros_like(raw_mask_right)
@@ -197,8 +279,32 @@ for video_path in input_videos:
        
    cap.release()
    out.release()
+
+   txt_path = os.path.join(output_folder, f"run_info{parameter_tag}_{base_name}.txt")
+   save_run_info_txt(
+       txt_path = txt_path,
+       video_path = video_path,
+       csv_path = csv_path,
+       fps = fps,
+       width = width,
+       height = height,
+       motion_threshold= MOTION_THRESHOLD,
+       max_gap= MAX_GAP,
+       inner_margin=INNER_MARGIN,
+       max_white_ratio= MAX_WHITE_RATIO,
+       roi_left_x=ROI_LEFT_X,
+       roi_left_y=ROI_LEFT_Y,
+       roi_right_x=ROI_RIGHT_X,
+       roi_right_y=ROI_RIGHT_Y,
+       total_frames=total_processed_frames,
+       dropped_left=dropped_left,
+       dropped_right=dropped_right,
+       dropped_any= dropped_any
+   )
+
    print(f"Video saved: {output_path}")
-   print(f"CSV saved: {csv_path}\n")
+   print(f"CSV saved: {csv_path}")
+   print(f"Run info saved: {txt_path}\n")
    
    plt.figure(figsize=(14, 5))
    plt.plot(ratios_left, label="ROI Left", color="royalblue", alpha=0.8, linewidth=1)
