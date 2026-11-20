@@ -11,7 +11,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("-th", "--motion_threshold", type=int, default=8)
 parser.add_argument("-gap", "--max_gap", type=int, default=25)
 parser.add_argument("-im", "--inner_margin", type=int, default=25)
-parser.add_argument("-wr", "--max_white_ratio", type=int, default=0.04)
+parser.add_argument("-wr", "--max_white_ratio", type=float, default=0.04)
 parser.add_argument("--input_folder", type=str, default="Data/Input_Cut")
 parser.add_argument("--output_folder", type=str, default="Data")
 parser.add_argument("--video", type=str, default=None)
@@ -104,6 +104,7 @@ def save_run_info_txt(
         video_path,
         csv_path,
         fps,
+        expected_frames,
         width,
         height,
         motion_threshold,
@@ -129,22 +130,11 @@ WHISKER TRACKING RUN DOCUMENTATION & PARAMETERS
 1. FILES
 _____________________________________
 - Input Video: {video_path}
-- Resolution: {width} x {height} px @ {fps:.2} FPS
+- Resolution: {width} x {height} px at {fps:.2f} FPS with {expected_frames} expected frames
 - Output CSV file: {csv_path}
 _____________________________________
 
-2. PIPELINE
-_____________________________________
-1) Cropping ROI: Extracted left and right region of interest from each video frame (regions of whisker tips)
-2) Contrast enhancement + smoothing: Applied CLAHE contrast enhancement (clipLimit=3.0, tileGridSize=8x8) and gaussian smoothing (3x3 kernel)
-3) Motion detection (Frame Differencing): Calculated absolute grayscale differences (absdiff) from frame to frame. Pixels with intensity changes > motion_threshold were binarized as motion
-4) Inside to outside filter + tip extraction: Stitched horizontal gaps (< max_gap) along whiskers. Only connected components (>= 10 px) reaching into the inner margin (inner_margin) were counted as real whiskers. The outermost point of each real component was extracted as a whisker tip
-5) Filter (white pixel ratio): If the ratio of white pixels exceeded max_white_ratio, that side was discarded for the respective frame
-6) Coordinate export: Real whisker tip coordinates were converted into global frame coordinates (x_global, y_global) and saved to the CSV file
-7) Output video: Highlighted the whisker pixels in red and drew an outer tip envelope (convex hull) as a blue line on each frame before exporting the overlay video as mp4
-_____________________________________
-
-3. PARAMETERS
+2. PARAMETERS
 _____________________________________
 - ROI Left:           x = {roi_left_x}, y = {roi_left_y}
 - ROI Right:          x = {roi_right_x}, y = {roi_right_y}
@@ -154,12 +144,33 @@ _____________________________________
 - max_white_ratio:    {max_white_ratio} ({max_white_ratio * 100} % maximum allowed white pixel ratio in binarized and filtered mask)
 _____________________________________
 
-4. FILTERING (white pixel ratio) SUMMARY
+3. FILTERING (white pixel ratio) SUMMARY
 _____________________________________
 - Total number of processed frames: {total_frames}
 - Dropped frames (left): {dropped_left} ({pct_left:.2f} %)
 - Dropped frames (right): {dropped_right} ({pct_right:.2f} %)
 - Dropped frames (>= one side): {dropped_any} ({pct_any:.2f} %)
+_____________________________________
+
+4. PIPELINE
+_____________________________________
+1) Cropping ROI: 
+    - Extracted left and right region of interest from each video frame (regions of whisker tips)
+2) Contrast enhancement + smoothing: 
+    - Applied CLAHE contrast enhancement (clipLimit=3.0, tileGridSize=8x8) and gaussian smoothing (3x3 kernel)
+3) Motion detection (Frame Differencing): 
+    - Calculated absolute grayscale differences (absdiff) from frame to frame
+    - Pixels with intensity changes > motion_threshold were binarized as motion
+4) Inside to outside filter + tip extraction: 
+    - Stitched horizontal gaps (< max_gap) along whiskers
+    - Only connected components (>= 10 px) reaching into the inner margin (inner_margin) were counted as real whiskers
+    - The outermost point of each real component was extracted as a whisker tip
+5) Filter (white pixel ratio): 
+    - If the ratio of white pixels exceeded max_white_ratio, that side was discarded for the respective frame
+6) Coordinate export: 
+    - Real whisker tip coordinates were converted into global frame coordinates (x_global, y_global) and saved to the CSV file
+7) Output video: 
+    - Highlighted the whisker pixels in red and drew an outer tip envelope (convex hull) as a blue line on each frame before exporting the overlay video as mp4
 
 ====================================================
 """
@@ -277,15 +288,17 @@ for video_path in input_videos:
          prev_gray_right = curr_gray_right
          frame_idx = frame_idx + 1
        
+   expected_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
    cap.release()
    out.release()
 
-   txt_path = os.path.join(output_folder, f"run_info{parameter_tag}_{base_name}.txt")
+   txt_path = os.path.join(output_folder, f"run_info_{parameter_tag}_{base_name}.txt")
    save_run_info_txt(
        txt_path = txt_path,
        video_path = video_path,
        csv_path = csv_path,
        fps = fps,
+       expected_frames= expected_frames,
        width = width,
        height = height,
        motion_threshold= MOTION_THRESHOLD,
