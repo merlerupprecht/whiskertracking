@@ -3,6 +3,7 @@ import glob
 import cv2
 import csv
 import argparse
+from collections import deque
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -213,6 +214,8 @@ def save_tip_distribution_plot(
         width,
         height,
         base_name,
+        bg_frame = None,
+        bg_alpha = 0.50,
         bin_size = 10,
         min_hits = 15
 ):
@@ -222,6 +225,10 @@ def save_tip_distribution_plot(
     pts_right_clean = filter_by_grid_density(pts_right_arr, bin_size=bin_size, min_hits=min_hits)
     aspect_ratio = width / height
     fig, ax = plt.subplots(figsize=(10 * aspect_ratio, 10))
+
+    if bg_frame is not None:
+        bg_gray = cv2.cvtColor(bg_frame, cv2.COLOR_BGR2GRAY)
+        ax.imshow(bg_gray, cmap="gray", alpha=bg_alpha, extent=[0, width, height, 0], aspect="equal", zorder = 0)
 
     if len(pts_left_clean) > 0:
         ax.scatter(pts_left_clean[:, 0], pts_left_clean[:, 1], s=4, color="royalblue", alpha=0.35, label="Left points")
@@ -293,6 +300,9 @@ for video_path in input_videos:
      ratios_right = []
      all_tips_left = []
      all_tips_right = []
+
+     tips_history_left = deque(maxlen = 4)
+     tips_history_right = deque(maxlen= 4)
         
      while cap.isOpened():
          ret, frame = cap.read()
@@ -313,7 +323,7 @@ for video_path in input_videos:
          ratio_left = get_white_pixel_ratio(clean_mask_left)
          ratio_right = get_white_pixel_ratio(clean_mask_right)
 
-         total_processed_frames = total_processed_frames + 1                    # count dropped frames
+         total_processed_frames = total_processed_frames + 1                    
          left_ok = ratio_left <= MAX_WHITE_RATIO
          right_ok = ratio_right <= MAX_WHITE_RATIO
          if not left_ok:
@@ -323,8 +333,8 @@ for video_path in input_videos:
          if not left_ok or not right_ok:
              dropped_any = dropped_any + 1
 
-         ratios_left.append(ratio_left * 100)                           # only for plot
-         ratios_right.append(ratio_right * 100)                         # only for plot
+         ratios_left.append(ratio_left * 100)                          
+         ratios_right.append(ratio_right * 100)                        
 
          if left_ok:
              for idx, (lx, ly) in enumerate(tips_left):
@@ -344,12 +354,48 @@ for video_path in input_videos:
          else:
              line_right = None
              clean_mask_right = np.zeros_like(raw_mask_right)
-       
+
+         curr_tips_l = [(lx + ROI_LEFT_X[0], ly + ROI_LEFT_Y[0]) for (lx, ly) in tips_left] if left_ok else []
+         curr_tips_r = [(rx + ROI_RIGHT_X[0], ry + ROI_RIGHT_Y[0]) for (rx, ry) in tips_right] if right_ok else []
+
+         tips_history_left.append(curr_tips_l)        
+         tips_history_right.append(curr_tips_r)
+
          output_frame = frame.copy()
          # only whisker red
          output_frame[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]][clean_mask_left > 0] = OVERLAY_COLOR
          output_frame[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]][clean_mask_right > 0] = OVERLAY_COLOR
-       
+         
+         merged_l = [pt for frame_pts in tips_history_left for pt in frame_pts]
+         if len(merged_l) >= 2:
+             merged_l.sort(key=lambda p: p[1])
+             hull_l = []
+             for p in merged_l:
+                 while len(hull_l) >= 2:
+                     p1, p2 = hull_l[-2], hull_l[-1]
+                     cross = (p2[0] - p1[0]) * (p[1] - p1[1]) - (p2[1] - p1[1]) * (p[0] - p1[0])
+                     if cross >= 0:
+                         hull_l.pop()
+                     else:
+                         break
+                 hull_l.append(p)
+         cv2.polylines(output_frame, [np.array(hull_l, dtype=np.int32)], isClosed=False, color=LINE_COLOR, thickness=2)
+
+         merged_r = [pt for frame_pts in tips_history_right for pt in frame_pts]
+         if len(merged_r) >= 2:
+             merged_r.sort(key=lambda p: p[1])
+             hull_r = []
+             for p in merged_r:
+                 while len(hull_r) >= 2:
+                     p1, p2 = hull_r[-2], hull_r[-1]
+                     cross = (p2[0] - p1[0]) * (p[1] - p1[1]) - (p2[1] - p1[1]) * (p[0] - p1[0])
+                     if cross <= 0:
+                         hull_r.pop()
+                     else:
+                         break
+                 hull_r.append(p)
+         cv2.polylines(output_frame, [np.array(hull_r, dtype=np.int32)], isClosed=False, color=LINE_COLOR, thickness=2)
+            
          if line_left is not None:
              line_left[:, 0] += ROI_LEFT_X[0]
              line_left[:, 1] += ROI_LEFT_Y[0]
@@ -377,6 +423,8 @@ for video_path in input_videos:
           width=width,
           height=height,
           base_name=base_name,
+          bg_frame=first_frame,
+          bg_alpha=0.50,
           bin_size=args.bin_size,
           min_hits=args.min_hits
       )

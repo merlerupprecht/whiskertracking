@@ -3,12 +3,12 @@
 import imageio_ffmpeg
 import subprocess
 
-input_path = "Data/Input_Video/OPI2757_20261026_1535_S2_B2_frontcam.mp4"
-output_path = "Data/Input_Cut/OPI2757_20261026_1535_S2_B2_frontcam_0_300_cut.mp4"
+input_path = "c:/Code/DeepLabCut/Projects/Results-2026-11-11/OPI2756_20261027_1357_S3_H1_frontcam_left/OPI2756_20261027_1357_S3_H1_frontcam_leftDLC_Resnet50_WhiskertrackingNov11shuffle1_snapshot_best-110_filtered_p60_labeled.mp4"
+output_path = "c:/Code/DeepLabCut/Projects/Results-2026-11-11/OPI2756_20261027_1357_S3_H1_frontcam_left/OPI2756_20261027_1357_S3_H1_frontcam_leftDLC_Resnet50_WhiskertrackingNov11shuffle1_snapshot_best-110_filtered_p60_labeled_10_20_cut.mp4"
 
 # start and endtime in seconds
-start_sec = 0
-ende_sec = 300
+start_sec = 10
+ende_sec = 20
 
 # imageio_ffmpeg is the python package 
 # "." = "look inside of" to find specific function

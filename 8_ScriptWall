@@ -1,0 +1,184 @@
+import os
+import glob
+import cv2
+import csv
+import argparse
+import numpy as np
+
+# Argumente
+parser = argparse.ArgumentParser(description="Track wavy inner edges of moving walls across the full frame.")
+parser.add_argument("--input_folder", type=str, default="Data/Input_Cut")
+parser.add_argument("--output_folder", type=str, default="Data/Walls")
+parser.add_argument("--video", type=str, default=None)
+parser.add_argument("--edge_threshold", type=float, default=40.0, help="Min. Sobel-X edge strength (0-255)")
+parser.add_argument("--min_height_ratio", type=float, default=0.35, help="Min. vertical span of wall relative to frame height")
+parser.add_argument("--center_margin", type=int, default=120, help="Exclude center strip around mouse body (px from image center)")
+
+args = parser.parse_args()
+os.makedirs(args.output_folder, exist_ok=True)
+
+
+def detect_wavy_wall(gray_half, side="left", edge_threshold=40.0, min_height_ratio=0.35):
+   """
+   Erkennt eine gewellte vertikale Wandkante in einer Bildhälfte.
+   Gibt zurück:
+     - contour_points: Nx2 Array [(x, y), ...] der inneren Kante (oder None)
+     - mean_x: Mittlere X-Position der inneren Kante (oder None)
+   """
+   h, w = gray_half.shape
+   min_wall_height = int(h * min_height_ratio)
+
+   # 1. Vertikal stark glätten, damit kleine Wellen/Rauschen zusammenhängen, horizontale Whisker verschwinden
+   blurred = cv2.GaussianBlur(gray_half, (5, 25), 0)
+
+   # 2. Vertikale Kantenstärke (Sobel in X-Richtung)
+   sobel_x = cv2.Sobel(blurred, cv2.CV_64F, 1, 0, ksize=3)
+   abs_sobel = np.abs(sobel_x)
+
+   # Normieren auf 0..255 für stabiles Thresholding
+   max_val = np.max(abs_sobel)
+   if max_val == 0:
+       return None, None
+   edge_uint8 = np.uint8(np.clip((abs_sobel / max_val) * 255, 0, 255))
+
+   # Nur starke vertikale Kanten behalten (und absoluten Mindestkontrast prüfen)
+   _, binary = cv2.threshold(abs_sobel, edge_threshold, 255, cv2.THRESH_BINARY)
+   binary = binary.astype(np.uint8)
+
+   # 3. Vertikale Lücken entlang der gewellten Kante schließen
+   vert_kernel = np.ones((25, 3), np.uint8)
+   closed = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, vert_kernel)
+
+   # 4. Zusammenhängende Komponenten suchen und nach Mindesthöhe filtern
+   num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(closed, connectivity=8)
+
+   valid_wall_mask = np.zeros_like(binary)
+   found_wall = False
+
+   for label_id in range(1, num_labels):
+       comp_height = stats[label_id, cv2.CC_STAT_HEIGHT]
+       comp_width = stats[label_id, cv2.CC_STAT_WIDTH]
+
+       # Eine Wand ist hoch (spans >= min_height_ratio) und relativ schmal im Vergleich zur Höhe
+       if comp_height >= min_wall_height and comp_height > comp_width * 1.5:
+           valid_wall_mask[labels == label_id] = 255
+           found_wall = True
+
+   if not found_wall:
+       return None, None
+
+   # 5. Für jede Y-Zeile den innersten X-Wert der Wandkante bestimmen
+   ys, xs = np.where(valid_wall_mask > 0)
+   unique_ys = np.unique(ys)
+
+   contour_points = []
+   for y in unique_ys:
+       row_xs = xs[ys == y]
+       # Links -> innerste Kante ist rechts (max X); Rechts -> innerste Kante ist links (min X)
+       inner_x = int(np.max(row_xs)) if side == "left" else int(np.min(row_xs))
+       contour_points.append([inner_x, int(y)])
+
+   contour_arr = np.array(contour_points, dtype=np.int32)
+   mean_x = float(np.mean(contour_arr[:, 0]))
+
+   return contour_arr, mean_x
+
+
+# Videos sammeln
+input_videos = [args.video] if args.video else glob.glob(os.path.join(args.input_folder, "*.mp4"))
+fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+
+for video_path in input_videos:
+   filename = os.path.basename(video_path)
+   base_name = os.path.splitext(filename)[0]
+   run_folder = os.path.join(args.output_folder, f"wavy_walls_{base_name}")
+   os.makedirs(run_folder, exist_ok=True)
+
+   csv_path = os.path.join(run_folder, "wall_positions.csv")
+   out_video_path = os.path.join(run_folder, "wall_overlay.mp4")
+
+   cap = cv2.VideoCapture(video_path)
+   fps = cap.get(cv2.CAP_PROP_FPS)
+   width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+   height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+
+   out = cv2.VideoWriter(out_video_path, fourcc, fps, (width, height))
+
+   mid_x = width // 2
+   left_limit = max(10, mid_x - args.center_margin)
+   right_start = min(width - 10, mid_x + args.center_margin)
+
+   frame_idx = 0
+   frames_left = 0
+   frames_right = 0
+
+   with open(csv_path, mode="w", newline="", encoding="utf-8") as f:
+       writer = csv.writer(f)
+       writer.writerow([
+           "frame",
+           "left_wall_present", "left_inner_x_mean", "left_inner_x_min", "left_inner_x_max",
+           "right_wall_present", "right_inner_x_mean", "right_inner_x_min", "right_inner_x_max",
+           "corridor_width_mean_px"
+       ])
+
+       while cap.isOpened():
+           ret, frame = cap.read()
+           if not ret:
+               break
+
+           gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+
+           # Linke und rechte Bildhälfte (ohne den schmalen Mittelstreifen des Mauskörpers)
+           left_half = gray[:, :left_limit]
+           right_half = gray[:, right_start:]
+
+           left_contour, left_mean_x = detect_wavy_wall(
+               left_half, side="left",
+               edge_threshold=args.edge_threshold,
+               min_height_ratio=args.min_height_ratio
+           )
+           right_contour, right_mean_x = detect_wavy_wall(
+               right_half, side="right",
+               edge_threshold=args.edge_threshold,
+               min_height_ratio=args.min_height_ratio
+           )
+
+           vis = frame.copy()
+
+           if left_contour is not None:
+               frames_left += 1
+               l_min = int(np.min(left_contour[:, 0]))
+               l_max = int(np.max(left_contour[:, 0]))
+               l_mean_str = round(left_mean_x, 2)
+               cv2.polylines(vis, [left_contour], isClosed=False, color=(0, 255, 0), thickness=2)
+           else:
+               l_min = l_max = l_mean_str = ""
+
+           if right_contour is not None:
+               frames_right += 1
+               # Globale X-Koordinate wiederherstellen
+               right_contour[:, 0] += right_start
+               right_mean_x += right_start
+               r_min = int(np.min(right_contour[:, 0]))
+               r_max = int(np.max(right_contour[:, 0]))
+               r_mean_str = round(right_mean_x, 2)
+               cv2.polylines(vis, [right_contour], isClosed=False, color=(0, 255, 0), thickness=2)
+           else:
+               r_min = r_max = r_mean_str = ""
+
+           corridor = round(right_mean_x - left_mean_x, 2) if (left_contour is not None and right_contour is not None) else ""
+
+           writer.writerow([
+               frame_idx,
+               int(left_contour is not None), l_mean_str, l_min, l_max,
+               int(right_contour is not None), r_mean_str, r_min, r_max,
+               corridor
+           ])
+
+           out.write(vis)
+           frame_idx += 1
+
+   cap.release()
+   out.release()
+
+   print(f"Saved: {out_video_path}")
