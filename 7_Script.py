@@ -1,5 +1,6 @@
 import os
 import glob
+import time
 import cv2
 import csv
 import argparse
@@ -161,11 +162,14 @@ def save_run_info_txt(
         dropped_left,
         dropped_right,
         dropped_any,
-        scores
+        scores,
+        processing_time_sec
 ):
     pct_left = (dropped_left / total_frames * 100) if total_frames > 0 else 0.0
     pct_right = (dropped_right / total_frames * 100) if total_frames > 0 else 0.0
     pct_any = (dropped_any / total_frames * 100) if total_frames > 0 else 0.0
+    proc_fps = (total_frames/processing_time_sec) if processing_time_sec > 0 else 0.0
+    mins, secs = divmod(processing_time_sec, 60)
     L = scores["left"]
     R = scores["right"]
     content = f"""====================================================
@@ -176,6 +180,7 @@ WHISKER TRACKING RUN DOCUMENTATION & PARAMETERS
 _____________________________________
 - Input Video: {video_path}
 - Resolution: {width} x {height} px at {fps:.2f} FPS with {expected_frames} expected frames
+- Processing time:{int(mins)}m{secs:.2f}s ({processing_time_sec:.2f}s total|{proc_fps:.1f} FPS)  
 - Output CSV file: {csv_path}
 - White pixel ratio plot: {pixel_plot_path}
 - Trajectory plot: {trajectory_plot_path}
@@ -311,7 +316,7 @@ def score_side(df, side, n_frames, fps, band=(3, 25), n_expected=(2,8)):        
    frames_with = d.groupby("frame").size()
    # Detection rate (Frames with at least 1 tip)
    detect = len(frames_with) / max(n_frames, 1)
-   # Plausible whisker number (min. 2, max. 6)
+   # Plausible whisker number (min. 2, max. 8)
    count_ok = ((frames_with >= n_expected[0]) & (frames_with <= n_expected[1])).sum() / max(n_frames, 1)
 
    sig = side_signal(df, side, n_frames)
@@ -378,7 +383,8 @@ for video_path in input_videos:
 
    output_path = os.path.join(run_folder, f"tips_envelope_video.mp4")
    csv_path = os.path.join(run_folder, f"tips_coordinates.csv")
-   
+
+   t_start = time.perf_counter()
    cap = cv2.VideoCapture(video_path)
    fps = cap.get(cv2.CAP_PROP_FPS)
    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
@@ -498,6 +504,8 @@ for video_path in input_videos:
    cap.release()
    out.release()
 
+   processing_time_sec = time.perf_counter() - t_start
+
    scores = score_run(csv_path, n_frames=total_processed_frames + 1, fps=fps)
 
    trajectory_plot_path = os.path.join(run_folder, f"filtered_tip_distribution.png")
@@ -553,7 +561,8 @@ for video_path in input_videos:
        dropped_left=dropped_left,
        dropped_right=dropped_right,
        dropped_any= dropped_any,
-       scores=scores
+       scores=scores,
+       processing_time_sec=processing_time_sec
    )
 
    

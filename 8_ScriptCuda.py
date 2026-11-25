@@ -1,5 +1,6 @@
 import os
 import glob
+import time
 import cv2
 import csv
 import shutil
@@ -10,6 +11,8 @@ from scipy.ndimage import gaussian_filter1d
 from scipy.signal import welch
 import numpy as np
 import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import torch
 import torch.nn.functional as F
@@ -27,7 +30,7 @@ parser.add_argument("-gap", "--max_gap", type=int, default=25)
 parser.add_argument("-im", "--inner_margin", type=int, default=25)
 parser.add_argument("--max_component_thickness", type=float, default=15.0)
 parser.add_argument("--min_aspect_ratio", type=float, default=1.5)
-parser.add_argument("--input_folder", type=str, default="Data/Input_Cut")
+parser.add_argument("--input_folder", type=str, default="Data")
 parser.add_argument("--output_folder", type=str, default="Data/Output_Cut")
 parser.add_argument("--video", type=str, default=None)
 parser.add_argument("--num_threads", type=int, default=0)
@@ -66,48 +69,55 @@ GAUSS_KERNEL = (_g_kernel_1d[:, None] * _g_kernel_1d[None, :]).view(1, 1, 3, 3) 
 class FastGPUVideoWriter:
     def __init__(self, output_path, fps, width, height):
         self.output_path = output_path
-        self.use_nvenc = False
+        self.mode = "opencv"
         self.proc = None
         self.cv_writer = None
 
-        if shutil.which("ffmpeg") is not None:
-            cmd = [
-                "ffmpeg",
-                "-y",
-                "-loglevel", "error",
-                "-f", "rawvideo",
-                "-vcodec", "rawvideo",
-                "-pix_fmt", "bgr24",
-                "-s", f"{width}x{height}",
-                "-r", f"{fps}",
-                "-i", "-",
-                "-c:v", "h264_nvenc",
-                "-preset", "p4",
-                "-cq", "20",
-                "-pix_fmt", "yuv420p",
-                output_path
-            ]
-            try:
-                self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-                self.use_nvenc = True
-            except Exception:
-                self.use_nvenc = False
+        ffmpeg_bin = shutil.which("ffmpeg")
+        if ffmpeg_bin is not None:
+            test_nvenc = subprocess.run(
+               [ffmpeg_bin, "-v", "error", "-f", "lavfi", "-i", "color=black:s=256x256:d=0.1",
+               "-c:v", "h264_nvenc", "-f", "null", "-"],
+               capture_output = True  
+            )
+            if test_nvenc.returncode == 0:
+                 codec_args =["-c:v", "h264_nvenc", "-preset", "fast", "-cq", "20"]
+                 self.mode = "nvenc"
+            else:
+                 codec_args =["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20"]
+                 self.mode = "ffmpeg_cpu"  
 
-        if not self.use_nvenc:
-            fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-            self.cv_writer = cv2.VideoWriter(output_path, fourcc, fps, (width, height))
+            cmd = [
+                 "ffmpeg",
+                 "-y",
+                  "-loglevel", "error",
+                  "-f", "rawvideo",
+                  "-vcodec", "rawvideo",
+                  "-pix_fmt", "bgr24",
+                  "-s", f"{width}x{height}",
+                  "-r", f"{fps}",
+                  "-i", "-",
+                  *codec_args,
+                 "-pix_fmt", "yuv420p",
+                  output_path
+            ]
+            self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+        else:
+             fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+             self.cv_writer = cv2.VideoWriter(output_path, fourcc, fps, (width, height))
+
+    @property
+    def use_nvenc(self):
+        return self.mode == "nvenc" 
 
     def write(self, frame):
-        if self.use_nvenc:
-            try:
-                self.proc.stdin.write(frame.tobytes())
-            except BrokenPipeError:
-                raise RuntimeError("FFmpeg NVENC Pipe unerwartet beendet. Prüfe, ob deine GPU h264_nvenc unterstützt.")
+        if self.proc is not None:
+            self.proc.stdin.write(frame.tobytes())
         else:
             self.cv_writer.write(frame)
 
     def release(self):
-        if self.use_nvenc and self.proc is not None:
+        if self.proc is not None:
             if self.proc.stdin:
                 self.proc.stdin.close()
             self.proc.wait()
@@ -316,10 +326,13 @@ def save_run_info_txt(
     dropped_right,
     dropped_any,
     scores,
+    processing_time_sec,
 ):
     pct_left = (dropped_left / total_frames * 100) if total_frames > 0 else 0.0
     pct_right = (dropped_right / total_frames * 100) if total_frames > 0 else 0.0
     pct_any = (dropped_any / total_frames * 100) if total_frames > 0 else 0.0
+    proc_fps = (total_frames/processing_time_sec) if processing_time_sec > 0 else 0.0
+    mins, secs = divmod(processing_time_sec, 60)
     L = scores["left"]
     R = scores["right"]
     content = f"""====================================================
@@ -330,6 +343,7 @@ WHISKER TRACKING RUN DOCUMENTATION & PARAMETERS
 _____________________________________
 - Input Video: {video_path}
 - Resolution: {width} x {height} px at {fps:.2f} FPS with {expected_frames} expected frames
+- Processing time:{int(mins)}m{secs:.2f}s ({processing_time_sec:.2f}s total|{proc_fps:.1f} FPS)  
 - Output CSV file: {csv_path}
 - White pixel ratio plot: {pixel_plot_path}
 - Trajectory plot: {trajectory_plot_path}
@@ -467,6 +481,7 @@ for video_path in input_videos:
     output_path = os.path.join(run_folder, "tips_envelope_video.mp4")
     csv_path = os.path.join(run_folder, "tips_coordinates.csv")
     
+    t_start = time.perf_counter()
     cap = cv2.VideoCapture(video_path)
     fps = cap.get(cv2.CAP_PROP_FPS)
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
@@ -480,9 +495,8 @@ for video_path in input_videos:
     out = FastGPUVideoWriter(output_path, fps, width, height)
     print(f"Start processing: {filename} (Encoder: {'NVENC GPU' if out.use_nvenc else 'CPU OpenCV'})")
     
-    first_gpu = torch.from_numpy(first_frame).to(DEVICE, dtype=torch.float32)
-    prev_gray_left = get_enhanced_gray_gpu(first_gpu[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]])
-    prev_gray_right = get_enhanced_gray_gpu(first_gpu[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]])
+    prev_gray_left = get_enhanced_gray_gpu(torch.from_numpy(first_frame[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]]).to(DEVICE, dtype=torch.float32))
+    prev_gray_right = get_enhanced_gray_gpu(torch.from_numpy(first_frame[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]]).to(DEVICE, dtype=torch.float32))
     out.write(first_frame)
 
     total_processed_frames = 0
@@ -508,9 +522,8 @@ for video_path in input_videos:
             if not ret:
                 break
                 
-            frame_gpu = torch.from_numpy(frame).to(DEVICE, dtype=torch.float32)
-            crop_left_gpu = frame_gpu[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]]
-            crop_right_gpu = frame_gpu[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]]
+            crop_left_gpu = torch.from_numpy(frame[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]]).to(DEVICE, dtype=torch.float32)
+            crop_right_gpu = torch.from_numpy(frame[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]]).to(DEVICE, dtype=torch.float32)
           
             curr_gray_left = get_enhanced_gray_gpu(crop_left_gpu)
             curr_gray_right = get_enhanced_gray_gpu(crop_right_gpu)
@@ -588,6 +601,8 @@ for video_path in input_videos:
     cap.release()
     out.release()
 
+    processing_time_sec = time.perf_counter() - t_start
+
     scores = score_run(csv_path, n_frames=total_processed_frames + 1, fps=fps)
 
     trajectory_plot_path = os.path.join(run_folder, "filtered_tip_distribution.png")
@@ -643,7 +658,8 @@ for video_path in input_videos:
         dropped_left=dropped_left,
         dropped_right=dropped_right,
         dropped_any=dropped_any,
-        scores=scores
+        scores=scores,
+        processing_time_sec=processing_time_sec
     )
 
     print(f"Video saved: {output_path}")

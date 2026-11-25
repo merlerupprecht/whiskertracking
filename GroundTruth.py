@@ -2,11 +2,13 @@ import os
 import cv2
 import pandas as pd
 
-VIDEO_PATH = "Data/Input_Cut/dein_video.mp4"
+VIDEO_PATH = "Data/Input_Cut/OPI2757_20261026_1535_S2_B2_frontcam_0_300_cut.mp4"
 OUT_CSV = "ground_truth_tips.csv"
 START_FRAME = 1      
 NUM_FRAMES = 1000      
 MID_X = 720           
+
+clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8,8))
 
 if os.path.exists(OUT_CSV):
     df_existing = pd.read_csv(OUT_CSV)
@@ -51,8 +53,12 @@ while START_FRAME <= curr_frame < end_frame:
     if not ret:
         break
 
+    gray=cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    frame_clahe = cv2.cvtColor(clahe.apply(gray), cv2.COLOR_GRAY2BGR)
+
+
     while True:
-        disp = frame.copy()
+        disp = frame_clahe.copy()
         cv2.rectangle(disp, (0, 240), (360, 820), (100, 100, 100), 1)
         cv2.rectangle(disp, (1080, 240), (1440, 820), (100, 100, 100), 1)
 
@@ -61,7 +67,7 @@ while START_FRAME <= curr_frame < end_frame:
             cv2.circle(disp, (px, py), 4, color, -1)
 
         cv2.putText(disp, f"Frame: {curr_frame}/{end_frame-1} | Points: {len(current_pts)} | [SPACE]=Next [B]=Back [ESC]=Save",
-                    (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
+                    (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 0), 2)
         cv2.imshow("Whisker Ground Truth", disp)
 
         key = cv2.waitKey(20) & 0xFF
