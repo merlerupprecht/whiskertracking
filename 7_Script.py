@@ -178,12 +178,12 @@ WHISKER TRACKING RUN DOCUMENTATION & PARAMETERS
     
 1. FILES
 _____________________________________
-- Input Video: {video_path}
-- Resolution: {width} x {height} px at {fps:.2f} FPS with {expected_frames} expected frames
-- Processing time:{int(mins)}m{secs:.2f}s ({processing_time_sec:.2f}s total|{proc_fps:.1f} FPS)  
-- Output CSV file: {csv_path}
+- Input Video:            {video_path}
+- Resolution:             {width} x {height} px at {fps:.2f} FPS with {expected_frames} expected frames
+- Processing time:        {int(mins)}m{secs:.2f}s ({processing_time_sec:.2f}s total|{proc_fps:.1f} FPS)  
+- Output CSV file:        {csv_path}
 - White pixel ratio plot: {pixel_plot_path}
-- Trajectory plot: {trajectory_plot_path}
+- Trajectory plot:        {trajectory_plot_path}
 _____________________________________
 
 2. PARAMETERS
@@ -201,9 +201,9 @@ _____________________________________
 3. FILTERING (white pixel ratio) SUMMARY
 _____________________________________
 - Total number of processed frames: {total_frames}
-- Dropped frames (left): {dropped_left} ({pct_left:.2f} %)
-- Dropped frames (right): {dropped_right} ({pct_right:.2f} %)
-- Dropped frames (>= one side): {dropped_any} ({pct_any:.2f} %)
+- Dropped frames (left):            {dropped_left} ({pct_left:.2f} %)
+- Dropped frames (right):           {dropped_right} ({pct_right:.2f} %)
+- Dropped frames (>= one side):     {dropped_any} ({pct_any:.2f} %)
 _____________________________________
 
 4. QUALITY SCORE SUMMARY

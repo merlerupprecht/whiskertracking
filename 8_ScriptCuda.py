@@ -341,12 +341,12 @@ WHISKER TRACKING RUN DOCUMENTATION & PARAMETERS
     
 1. FILES
 _____________________________________
-- Input Video: {video_path}
-- Resolution: {width} x {height} px at {fps:.2f} FPS with {expected_frames} expected frames
-- Processing time:{int(mins)}m{secs:.2f}s ({processing_time_sec:.2f}s total|{proc_fps:.1f} FPS)  
-- Output CSV file: {csv_path}
+- Input Video:            {video_path}
+- Resolution:             {width} x {height} px at {fps:.2f} FPS with {expected_frames} expected frames
+- Processing time:        {int(mins)}m{secs:.2f}s ({processing_time_sec:.2f}s total|{proc_fps:.1f} FPS)  
+- Output CSV file:        {csv_path}
 - White pixel ratio plot: {pixel_plot_path}
-- Trajectory plot: {trajectory_plot_path}
+- Trajectory plot:        {trajectory_plot_path}
 _____________________________________
 
 
