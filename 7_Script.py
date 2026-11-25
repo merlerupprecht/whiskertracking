@@ -4,6 +4,7 @@ import cv2
 import csv
 import argparse
 from collections import deque
+from scipy.ndimage import gaussian_filter1d
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -12,7 +13,6 @@ parser = argparse.ArgumentParser()
 parser.add_argument("-th", "--motion_threshold", type=int, default=8)
 parser.add_argument("-gap", "--max_gap", type=int, default=25)
 parser.add_argument("-im", "--inner_margin", type=int, default=25)
-parser.add_argument("-wr", "--max_white_ratio", type=float, default=0.04)
 parser.add_argument("--max_component_thickness", type =float, default=15.0)
 parser.add_argument("--min_aspect_ratio", type=float, default=1.5)
 parser.add_argument("--input_folder", type=str, default="Data/Input_Cut")
@@ -26,7 +26,6 @@ args = parser.parse_args()
 MOTION_THRESHOLD = args.motion_threshold
 MAX_GAP = args.max_gap
 INNER_MARGIN = args.inner_margin
-MAX_WHITE_RATIO = args.max_white_ratio
 MAX_COMPONENT_THICKNESS = args.max_component_thickness
 MIN_ASPECT_RATIO = args.min_aspect_ratio
 input_folder = args.input_folder
@@ -44,6 +43,7 @@ ROI_RIGHT_X = (1080, 1440)
 
 # Parameters + Functions
 clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
+MAX_WHITE_RATIO = 0.04
 OVERLAY_COLOR = (0, 0, 255)   
 LINE_COLOR = (255, 0, 0)   
 
@@ -109,6 +109,31 @@ def get_outer_tip_envelope(mask, side="left", max_gap=5, inner_margin=35):
                break
        hull.append(p)       
    return np.array(hull, dtype=np.int32), clean_mask, tips
+
+def smooth_hull_scipy(line_history, sigma_y=2.0):
+   valid = [ln for ln in line_history if ln is not None and len(ln) >= 2]
+   if not valid:
+       return None
+   if len(valid) == 1:
+       pts = valid[0].astype(np.float32)
+   else:
+       y_min = max(int(ln[:, 1].min()) for ln in valid)
+       y_max = min(int(ln[:, 1].max()) for ln in valid)
+
+       if (y_max - y_min) < 5:
+           pts = valid[-1].astype(np.float32)
+       else:
+           y_grid = np.linspace(y_min, y_max, num=30)
+           xs = []
+           for ln in valid:
+               order = np.argsort(ln[:, 1])
+               xs.append(np.interp(y_grid, ln[order, 1], ln[order, 0]))
+           pts = np.column_stack([np.mean(xs, axis=0), y_grid])
+   if len(pts) >= 3:
+       pts[:, 0] = gaussian_filter1d(pts[:, 0], sigma=sigma_y, mode="nearest")
+
+   return np.round(pts).astype(np.int32)
+
 
 def save_run_info_txt(
         txt_path,
@@ -301,8 +326,8 @@ for video_path in input_videos:
      all_tips_left = []
      all_tips_right = []
 
-     tips_history_left = deque(maxlen = 4)
-     tips_history_right = deque(maxlen= 4)
+     tips_history_left = deque(maxlen = 5)
+     tips_history_right = deque(maxlen = 5)
         
      while cap.isOpened():
          ret, frame = cap.read()
@@ -358,51 +383,26 @@ for video_path in input_videos:
          curr_tips_l = [(lx + ROI_LEFT_X[0], ly + ROI_LEFT_Y[0]) for (lx, ly) in tips_left] if left_ok else []
          curr_tips_r = [(rx + ROI_RIGHT_X[0], ry + ROI_RIGHT_Y[0]) for (rx, ry) in tips_right] if right_ok else []
 
-         tips_history_left.append(curr_tips_l)        
-         tips_history_right.append(curr_tips_r)
 
          output_frame = frame.copy()
          # only whisker red
          output_frame[ROI_LEFT_Y[0]:ROI_LEFT_Y[1], ROI_LEFT_X[0]:ROI_LEFT_X[1]][clean_mask_left > 0] = OVERLAY_COLOR
          output_frame[ROI_RIGHT_Y[0]:ROI_RIGHT_Y[1], ROI_RIGHT_X[0]:ROI_RIGHT_X[1]][clean_mask_right > 0] = OVERLAY_COLOR
-         
-         merged_l = [pt for frame_pts in tips_history_left for pt in frame_pts]
-         if len(merged_l) >= 2:
-             merged_l.sort(key=lambda p: p[1])
-             hull_l = []
-             for p in merged_l:
-                 while len(hull_l) >= 2:
-                     p1, p2 = hull_l[-2], hull_l[-1]
-                     cross = (p2[0] - p1[0]) * (p[1] - p1[1]) - (p2[1] - p1[1]) * (p[0] - p1[0])
-                     if cross >= 0:
-                         hull_l.pop()
-                     else:
-                         break
-                 hull_l.append(p)
-         cv2.polylines(output_frame, [np.array(hull_l, dtype=np.int32)], isClosed=False, color=LINE_COLOR, thickness=2)
 
-         merged_r = [pt for frame_pts in tips_history_right for pt in frame_pts]
-         if len(merged_r) >= 2:
-             merged_r.sort(key=lambda p: p[1])
-             hull_r = []
-             for p in merged_r:
-                 while len(hull_r) >= 2:
-                     p1, p2 = hull_r[-2], hull_r[-1]
-                     cross = (p2[0] - p1[0]) * (p[1] - p1[1]) - (p2[1] - p1[1]) * (p[0] - p1[0])
-                     if cross <= 0:
-                         hull_r.pop()
-                     else:
-                         break
-                 hull_r.append(p)
-         cv2.polylines(output_frame, [np.array(hull_r, dtype=np.int32)], isClosed=False, color=LINE_COLOR, thickness=2)
-            
+
          if line_left is not None:
              line_left[:, 0] += ROI_LEFT_X[0]
              line_left[:, 1] += ROI_LEFT_Y[0]
+         tips_history_left.append(line_left)
+         smooth_left = smooth_hull_scipy(tips_history_left, sigma_y=2.0)
+         if smooth_left is not None:
              cv2.polylines(output_frame, [line_left], isClosed=False, color=LINE_COLOR, thickness=2)           
          if line_right is not None:
              line_right[:, 0] += ROI_RIGHT_X[0]
              line_right[:, 1] += ROI_RIGHT_Y[0]
+         tips_history_right.append(line_right)
+         smooth_right = smooth_hull_scipy(tips_history_right, sigma_y=2.0)
+         if smooth_right is not None:
              cv2.polylines(output_frame, [line_right], isClosed=False, color=LINE_COLOR, thickness=2)
            
          out.write(output_frame)
