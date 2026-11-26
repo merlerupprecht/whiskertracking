@@ -4,8 +4,8 @@ import pandas as pd
 
 VIDEO_PATH = "Data/Input_Cut/OPI2757_20261026_1535_S2_B2_frontcam_0_300_cut.mp4"
 OUT_CSV = "ground_truth_tips.csv"
-START_FRAME = 1      
-NUM_FRAMES = 1000      
+START_FRAME = 5200      
+NUM_FRAMES = 1000     
 MID_X = 720           
 
 clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8,8))
