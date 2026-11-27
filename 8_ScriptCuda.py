@@ -241,7 +241,7 @@ def interp_nan(sig):
         return None
     return np.interp(idx, idx[ok], sig[ok])
 
-def score_side(df, side, n_frames, fps, band=(5, 25), n_expected=(2, 6)):
+def score_side(df, side, n_frames, fps, band=(5, 25), n_expected=(2, 10)):
     d = df[df.side == side]
     frames_with = d.groupby("frame").size()
     # Detection rate

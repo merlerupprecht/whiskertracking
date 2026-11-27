@@ -4,11 +4,11 @@ import imageio_ffmpeg
 import subprocess
 
 input_path = "Data/Input_Video/OPI2757_20261029_1149_S5_Sc1_frontcam.mp4"
-output_path = "Data/Input_Video/OPI2757_20261029_1149_S5_Sc1_frontcam_0_40_cut.mp4"
+output_path = "Data/Input_Video/OPI2757_20261029_1149_S5_Sc1_frontcam_43_120_cut.mp4"
 
 # start and endtime in seconds
-start_sec = 0
-ende_sec = 40
+start_sec = 43
+ende_sec = 120
 
 # imageio_ffmpeg is the python package 
 # "." = "look inside of" to find specific function

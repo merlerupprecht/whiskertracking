@@ -311,12 +311,12 @@ def interp_nan(sig):
        return None
    return np.interp(idx, idx[ok], sig[ok])                  # fills in nan gaps in sig for frequency analysis
 
-def score_side(df, side, n_frames, fps, band=(3, 25), n_expected=(2,8)):           # calculate 4 subscores => main score
+def score_side(df, side, n_frames, fps, band=(3, 25), n_expected=(2,10)):           # calculate 4 subscores => main score
    d = df[df.side == side]
    frames_with = d.groupby("frame").size()
    # Detection rate (Frames with at least 1 tip)
    detect = len(frames_with) / max(n_frames, 1)
-   # Plausible whisker number (min. 2, max. 8)
+   # Plausible whisker number (min. 2, max. 10)
    count_ok = ((frames_with >= n_expected[0]) & (frames_with <= n_expected[1])).sum() / max(n_frames, 1)
 
    sig = side_signal(df, side, n_frames)
