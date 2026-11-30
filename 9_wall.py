@@ -12,20 +12,19 @@ from scipy.ndimage import median_filter, gaussian_filter1d
 parser = argparse.ArgumentParser()
 parser.add_argument("--video", type=str, default=None)
 parser.add_argument("--input_folder", type=str, default="Data/Input_Cut")
-parser.add_argument("--output_folder", type=str, default="Data/Output_Walls")
+parser.add_argument("--output_folder", type=str, default="Data/Output_Walls/Refine 30_5")
 args = parser.parse_args()
 
-# ROI (walls enter from the outer image border)
+# ROI
 ROI_Y = (240, 820)
 ROI_X = {"left": (0, 600), "right": (840, 1440)}
 
 # Parameters
 EDGE_MODE = {"left": "gradient", "right": "bright"}   # bright: wall clearly brighter than its surroundings (threshold)
 BRIGHT_TH = 55    # bright mode: min. grayscale value of the wall
-MIN_RUN = 15      # bright mode: min. width of the bright wall band per row (px)
 GRAD_TH = 12      # min. brightness step (gamma image) that counts as wall edge
 STEP = 6          # brightness step is measured over 2*STEP px
-REFINE = 40       # edge = strongest step within REFINE px after the first strong step
+REFINE = 30       # edge = strongest step within REFINE px after the first strong step | was 40 
 MIN_LEVEL = 8     # min. brightness just inside the wall (rejects empty black background)
 MAX_JUMP = 20     # max. wall movement per frame (px); larger jumps = detection error
 START_ROWS = 0.85 # clear edge: found consistently in >= 85 % of rows (rejects background structures)
@@ -41,12 +40,11 @@ DRIVE_TOL = 10    # tracked positions further than DRIVE_TOL px from the line ar
 MERGE_GAP = 20    # static phases less than MERGE_GAP frames apart are one phase (real driving takes longer)
 MOTION_TH = 8     # pixel counts as moving if it changes > MOTION_TH between frames (whiskers)
 MOTION_Q = 0.002  # static wall edge may not cover pixels that move in >= MOTION_Q of the frames (visible whiskers)
-MOTION_TOL = 5    # only correct the static edge if moving whiskers reach > MOTION_TOL px into the wall
+MOTION_TOL = 2    # only correct the static edge if moving whiskers reach > MOTION_TOL px into the wall
 CSV_Y_STEP = 5    # edge coordinates in CSV every CSV_Y_STEP rows (full resolution in .npz)
-LINE_COLOR = (0, 255, 255)
 
-GAMMA = (np.sqrt(np.arange(256) / 255.0) * 255).astype(np.uint8)   # brightens dark walls
-KERNEL = np.ones((11, 3), np.uint8)                                 # removes thin whiskers
+GAMMA = (np.sqrt(np.arange(256) / 255.0) * 255).astype(np.uint8)   
+KERNEL = np.ones((11, 3), np.uint8)                                
 SIDES = ("left", "right")
 YS = np.arange(*ROI_Y)
 
@@ -75,7 +73,7 @@ def smooth(d):
 def bright_edge(raw):
    m = (cv2.GaussianBlur(raw, (5, 5), 0) >= BRIGHT_TH).astype(np.uint8)
    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))   # remove whiskers
-   m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((1, MIN_RUN), np.uint8)) > 0                    # only bands >= MIN_RUN px
+   m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((1, 15), np.uint8)) > 0                    # only bands >= 15 px
    has = m.any(axis=1)
    start = np.argmax(m, axis=1)
    m = m | (np.arange(m.shape[1])[None, :] < start[:, None])   # ignore (dark) part before the band
@@ -235,7 +233,7 @@ def save_run_info(
        "",
        "2. PARAMETERS",
        f"- ROI: y = {ROI_Y}, left x = {ROI_X['left']}, right x = {ROI_X['right']}",
-       f"- EDGE_MODE = {EDGE_MODE}, BRIGHT_TH = {BRIGHT_TH}, MIN_RUN = {MIN_RUN}",
+       f"- EDGE_MODE = {EDGE_MODE}, BRIGHT_TH = {BRIGHT_TH}, MIN_RUN = 15",
        f"- GRAD_TH = {GRAD_TH}, STEP = {STEP}, REFINE = {REFINE}, MIN_LEVEL = {MIN_LEVEL}",
        f"- MAX_JUMP = {MAX_JUMP} px/frame, START_ROWS = {START_ROWS}, START_FRAMES = {START_FRAMES}",
        f"- SHAPE_FRAMES = {SHAPE_FRAMES}, MIN_SHIFT_ROWS = {MIN_SHIFT_ROWS}, MIN_WIDTH = {MIN_WIDTH} px",
@@ -285,7 +283,6 @@ for video_path in input_videos:
    run_folder = os.path.join(args.output_folder, base_name)
    os.makedirs(run_folder, exist_ok=True)
 
-   # ---------- Pass 1: track walls + record whisker motion ----------
    cap = cv2.VideoCapture(video_path)
    fps = cap.get(cv2.CAP_PROP_FPS)
    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
@@ -336,7 +333,6 @@ for video_path in input_videos:
            motion_dist[side].append(first_motion(motion, side))
    cap.release()
 
-   # ---------- Post-processing: fixed wall position in static phases ----------
    final, n_static = {}, {}
    for side in SIDES:
        if shape[side] is None:
@@ -345,7 +341,6 @@ for video_path in input_videos:
            final[side], n_static[side] = fix_static(offsets[side], motion_dist[side], shape[side],
                                                     use_motion=EDGE_MODE[side] == "gradient")
 
-   # ---------- Pass 2: write video, CSVs, npz, plots ----------
    cap = cv2.VideoCapture(video_path)
    out = cv2.VideoWriter(os.path.join(run_folder, "wall_overlay_video.mp4"),
                          cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height))
@@ -375,7 +370,7 @@ for video_path in input_videos:
                for y, xv in zip(YS[ok][::CSV_Y_STEP], x[ok][::CSV_Y_STEP]):
                    w_edge.writerow([frame_idx, side, y, f"{xv:.1f}"])
                pts = np.column_stack([x[ok], YS[ok]]).round().astype(np.int32)
-               cv2.polylines(frame, [pts], isClosed=False, color=LINE_COLOR, thickness=2)
+               cv2.polylines(frame, [pts], isClosed=False, color=(0, 255, 255), thickness=2)
            else:
                x_inner[side].append(np.nan)
                w_pos.writerow([frame_idx, side, 0, "", "", ""])
@@ -386,7 +381,6 @@ for video_path in input_videos:
    f_pos.close()
    f_edge.close()
 
-   # full resolution edge: x = left[frame, y - ROI_Y[0]]
    np.savez_compressed(os.path.join(run_folder, "wall_profiles.npz"),
                        left=np.array(edges["left"], dtype=np.float32),
                        right=np.array(edges["right"], dtype=np.float32),

@@ -13,13 +13,13 @@ import matplotlib.pyplot as plt
 
 # Arguments
 parser = argparse.ArgumentParser()
-parser.add_argument("-th", "--motion_threshold", type=int, default=8)
-parser.add_argument("-gap", "--max_gap", type=int, default=25)
+parser.add_argument("-th", "--motion_threshold", type=int, default=6)
+parser.add_argument("-gap", "--max_gap", type=int, default=20)
 parser.add_argument("-im", "--inner_margin", type=int, default=25)
 parser.add_argument("--max_component_thickness", type =float, default=15.0)
 parser.add_argument("--min_aspect_ratio", type=float, default=1.5)
 parser.add_argument("--input_folder", type=str, default="Data/Input_Cut")
-parser.add_argument("--output_folder", type=str, default="Data/Output_Cut")
+parser.add_argument("--output_folder", type=str, default="Data/Output")
 parser.add_argument("--video", type=str, default=None)
 parser.add_argument("--num_threads", type=int, default=0)
 parser.add_argument("--bin_size", type=int, default=10)
