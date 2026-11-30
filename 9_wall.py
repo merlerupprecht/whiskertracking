@@ -52,7 +52,6 @@ YS = np.arange(*ROI_Y)
 
 
 def remove_outliers(d):
-   # d: distance of wall edge from the image border per row (NaN = no edge)
    y = np.arange(len(d))
    ok = ~np.isnan(d)
    if ok.sum() < 20:
@@ -74,7 +73,6 @@ def smooth(d):
 
 
 def bright_edge(raw):
-   # raw: ROI (outer border at x = 0); edge = inner end of the first bright band seen from the border
    m = (cv2.GaussianBlur(raw, (5, 5), 0) >= BRIGHT_TH).astype(np.uint8)
    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))   # remove whiskers
    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((1, MIN_RUN), np.uint8)) > 0                    # only bands >= MIN_RUN px
@@ -131,14 +129,12 @@ def save_plot(path, x_inner, width, base_name):
 
 
 def first_motion(motion, side):
-   # distance from the outer border of the first moving pixel per row (NaN = no motion)
    x0, x1 = ROI_X[side]
    m = motion[:, x0:x1] if side == "left" else motion[:, x0:x1][:, ::-1]
    return np.where(m.any(axis=1), np.argmax(m, axis=1), np.nan).astype(np.float16)
 
 
 def fix_static(off, motion_dist, shape, use_motion):
-   # off: wall offset per frame (NaN = no wall); static phases get one constant position
    off = np.array(off, dtype=np.float64)
    final = off.copy()
    present = ~np.isnan(off)
@@ -199,7 +195,6 @@ def fix_static(off, motion_dist, shape, use_motion):
 
 
 def fit_line(off, s0, s1):
-   # robust straight line through the tracked positions of a driving phase (outliers ignored)
    t = np.arange(s0, s1)
    y = off[s0:s1]
    ok = ~np.isnan(y)
