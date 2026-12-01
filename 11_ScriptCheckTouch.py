@@ -1,19 +1,5 @@
-"""
-Check the object-in-reach vector visually at its transitions.
+# Usage python check_transitions.py tips_coordinates.csv wall_edge_coordinates.csv video.mp4 --side left
 
-For one side: computes the in-reach vector exactly as object_in_reach.py
-(grid density filter -> reach per 10-px row -> wall edge at/beyond the reach in >= min_rows rows),
-finds every transition (False -> True = "entry", True -> False = "exit") and saves for each one
- - 3 PNGs: frame before, at and after the transition (first frame with the new state),
-   grayscale with CLAHE contrast (as in the whisker tracking), no lines
- - a 2 s video around the transition with overlay:
-   yellow = wall edge, orange = whisker reach, red dots = tips of this frame, text = frame + state
-all cropped to the whisker ROI of that side.
-
-Usage
- python check_transitions.py tips_coordinates.csv wall_edge_coordinates.csv video.mp4 --side left
- python check_transitions.py tips.csv walls.csv video.mp4 --side right --kind exit --out Data/Transitions
-"""
 import os
 import argparse
 import cv2
@@ -30,7 +16,7 @@ p.add_argument("--kind", default="both", choices=["both", "entry", "exit"],
 p.add_argument("--out", default="Data/Transitions")
 p.add_argument("--clip_sec", type=float, default=2.0)
 p.add_argument("--bin_size", type=int, default=10)
-p.add_argument("--min_hits", type=int, default=15)
+p.add_argument("--min_hits", type=int, default=30)
 p.add_argument("--min_rows", type=int, default=1)
 p.add_argument("--no_overlay", action="store_true", help="video without lines/text")
 a = p.parse_args()
