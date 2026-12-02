@@ -12,7 +12,7 @@ from scipy.ndimage import median_filter, gaussian_filter1d
 parser = argparse.ArgumentParser()
 parser.add_argument("--video", type=str, default=None)
 parser.add_argument("--input_folder", type=str, default="Data/Input_Cut")
-parser.add_argument("--output_folder", type=str, default="Data/Output_Walls/Refine 30_5")
+parser.add_argument("--output_folder", type=str, default="Data/Output_Walls")
 args = parser.parse_args()
 
 # ROI
@@ -33,11 +33,11 @@ SHAPE_FRAMES = 300 # wall shape = median of the first SHAPE_FRAMES clear frames 
 MIN_SHIFT_ROWS = 0.2  # move wall if >= 20 % of rows agree with it (within MAX_JUMP), otherwise keep it
 MIN_WIDTH = 70    # wall is present if its edge is (median) at least this far from the image border (px)
 MOVE_WIN = 51     # median filter (frames) on the tracked position before finding static phases
-STATIC_BAND = 30  # static phase: position stays within +-STATIC_BAND px (driving walls leave this band within a few frames)
+STATIC_BAND = 10  # static phase: position stays within +-STATIC_BAND px (driving walls leave this band within a few frames)
 MIN_STATIC = 100  # static phase must last >= MIN_STATIC frames -> wall position fixed (constant)
 MIN_DRIVE = 20    # driving phase: straight line (constant speed) if >= MIN_DRIVE frames are tracked
 DRIVE_TOL = 10    # tracked positions further than DRIVE_TOL px from the line are ignored for the fit
-MERGE_GAP = 20    # static phases less than MERGE_GAP frames apart are one phase (real driving takes longer)
+MERGE_GAP = 5    # static phases less than MERGE_GAP frames apart are one phase (real driving takes longer)
 MOTION_TH = 8     # pixel counts as moving if it changes > MOTION_TH between frames (whiskers)
 MOTION_Q = 0.002  # static wall edge may not cover pixels that move in >= MOTION_Q of the frames (visible whiskers)
 MOTION_TOL = 2    # only correct the static edge if moving whiskers reach > MOTION_TOL px into the wall

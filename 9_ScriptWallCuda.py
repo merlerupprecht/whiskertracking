@@ -56,11 +56,11 @@ SHAPE_FRAMES = 300 # wall shape = median of first 300 clear frames of the wall
 MIN_SHIFT_ROWS = 0.2  # move wall if >= 20 % of rows agree
 MIN_WIDTH = 50   
 MOVE_WIN = 51     # median filter (frames) on the tracked position before finding static phases
-STATIC_BAND = 30  # static phase: position stays within +-STATIC_BAND px (driving walls leave this band within a few frames)
+STATIC_BAND = 10  # static phase: position stays within +-STATIC_BAND px (driving walls leave this band within a few frames)
 MIN_STATIC = 100  # static phase must last >= 100 frames -> fixed position
 MIN_DRIVE = 20    # driving phase: straight line (constant speed) if >= 20 frames are tracked
 DRIVE_TOL = 10    # +/- 10 px from the line are ignored for the fit ("noise")
-MERGE_GAP = 20   
+MERGE_GAP = 5   
 MOTION_TH = 6     # pixel counts as moving if it changes > 6 brightness levels between frames
 MOTION_Q = 0.002  
 MOTION_TOL = 2    # correct the static edge if moving whiskers reach > 2 px into the wall

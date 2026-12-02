@@ -35,7 +35,7 @@ parser.add_argument("--output_folder", type=str, default="Data/Output_Cut")
 parser.add_argument("--video", type=str, default=None)
 parser.add_argument("--num_threads", type=int, default=0)
 parser.add_argument("--bin_size", type=int, default=10)
-parser.add_argument("--min_hits", type=int, default=30)
+parser.add_argument("--min_hits", type=int, default=100)
 
 args = parser.parse_args()
 MOTION_THRESHOLD = args.motion_threshold

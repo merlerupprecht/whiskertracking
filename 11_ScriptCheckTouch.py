@@ -1,4 +1,4 @@
-# Usage python check_transitions.py tips_coordinates.csv wall_edge_coordinates.csv video.mp4 --side left
+# script.py tips_coordinates.csv wall_edge_coordinates.csv video.mp4 --side left
 
 import os
 import argparse
@@ -11,12 +11,11 @@ p.add_argument("tips_csv")
 p.add_argument("wall_csv")
 p.add_argument("video")
 p.add_argument("--side", required=True, choices=["left", "right"])
-p.add_argument("--kind", default="both", choices=["both", "entry", "exit"],
-              help="entry = False->True, exit = True->False")
+p.add_argument("--kind", default="both", choices=["both", "entry", "exit"])
 p.add_argument("--out", default="Data/Transitions")
 p.add_argument("--clip_sec", type=float, default=2.0)
 p.add_argument("--bin_size", type=int, default=10)
-p.add_argument("--min_hits", type=int, default=30)
+p.add_argument("--min_hits", type=int, default=100)
 p.add_argument("--min_rows", type=int, default=1)
 p.add_argument("--no_overlay", action="store_true", help="video without lines/text")
 a = p.parse_args()
@@ -26,10 +25,10 @@ ROI_Y = (240, 820)
 ROI_X = {"left": (0, 360), "right": (1080, 1440)}
 WALL_COLOR, REACH_COLOR, TIP_COLOR = (0, 255, 255), (0, 140, 255), (0, 0, 255)
 side = a.side
-OFFSET = 5
+OFFSET = 10
 
 
-def grid_density_mask(points, bin_size=10, min_hits=15):
+def grid_density_mask(points, bin_size=10, min_hits=100):
    if len(points) == 0:
        return np.zeros(0, bool)
    grid_coords = np.floor(points / bin_size).astype(int)
@@ -51,14 +50,12 @@ n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 cap.release()
 w = w[w.frame < n]
 
-# ---------- reach (identical to object_in_reach.py) ----------
 pts = t[["x_global", "y_global"]].to_numpy(np.float32)
 keep = grid_density_mask(pts, a.bin_size, a.min_hits)
 t_keep = t[keep].copy()
 t_keep["cy"] = np.floor(t_keep.y_global.to_numpy(np.float32) / a.bin_size).astype(int)
 reach = t_keep.groupby("cy").x_global.min() if side == "left" else t_keep.groupby("cy").x_global.max()
 
-# ---------- in-reach vector ----------
 w["cy"] = np.floor(w.y / a.bin_size).astype(int)
 wall_row = (w.groupby(["frame", "cy"]).x.max() if side == "left" else w.groupby(["frame", "cy"]).x.min()).reset_index()
 wall_row = wall_row[wall_row.cy.isin(reach.index)]
@@ -68,7 +65,6 @@ rows_inside = wall_row.groupby("frame").inside.sum()
 in_reach = np.zeros(n, bool)
 in_reach[rows_inside.index[rows_inside >= a.min_rows].to_numpy()] = True
 
-# ---------- transitions ----------
 change = np.flatnonzero(np.diff(in_reach.astype(int))) + 1      # first frame with the new state
 trans = [(f, "entry" if in_reach[f] else "exit") for f in change]
 trans = [(f, k) for f, k in trans if a.kind == "both" or k == a.kind]
@@ -84,7 +80,6 @@ for f, k in trans:
 if not trans:
    raise SystemExit("No transitions found.")
 
-# ---------- overlay ----------
 x0, x1 = ROI_X[side]
 y0, y1 = ROI_Y
 wall_by_frame = {f: g.sort_values("y")[["x", "y"]].to_numpy() for f, g in w.groupby("frame")}
@@ -100,11 +95,10 @@ if cur:
    reach_lines.append(np.array(cur, np.int32))
 
 
-clahe = cv2.createCLAHE(clipLimit=10.0, tileGridSize=(8, 8))     # same as in the whisker tracking
+clahe = cv2.createCLAHE(clipLimit=10.0, tileGridSize=(8, 8))   
 
 
 def png_image(frame):
-   # grayscale ROI with CLAHE contrast, no overlay
    gray = cv2.cvtColor(frame[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY)
    return clahe.apply(gray)
 
@@ -126,7 +120,6 @@ def draw(frame, f):
    return img
 
 
-# ---------- which frames are needed ----------
 half = int(round(a.clip_sec * fps / 2))
 jobs = []
 for i, (f, k) in enumerate(trans):
@@ -138,7 +131,6 @@ for j in jobs:
    need.update(range(j["start"], j["end"] + 1))
 last = max(need)
 
-# ---------- read the video once, sequentially (exact frame numbers) ----------
 fourcc = cv2.VideoWriter_fourcc(*"mp4v")
 cap = cv2.VideoCapture(a.video)
 for idx in range(last + 1):
