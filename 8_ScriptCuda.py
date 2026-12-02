@@ -25,8 +25,8 @@ print(f"Using GPU: {torch.cuda.get_device_name(0)}")
 
 # Arguments
 parser = argparse.ArgumentParser()
-parser.add_argument("-th", "--motion_threshold", type=int, default=8)
-parser.add_argument("-gap", "--max_gap", type=int, default=25)
+parser.add_argument("-th", "--motion_threshold", type=int, default=6)
+parser.add_argument("-gap", "--max_gap", type=int, default=20)
 parser.add_argument("-im", "--inner_margin", type=int, default=25)
 parser.add_argument("--max_component_thickness", type=float, default=15.0)
 parser.add_argument("--min_aspect_ratio", type=float, default=1.5)
