@@ -18,7 +18,7 @@ p.add_argument("--min_rows", type=int, default=1)
 p.add_argument("--no_overlay", action="store_true", help="video without lines/text")
 a = p.parse_args()
 
-# script.py tips_coordinates.csv wall_edge_coordinates.csv video.mp4 --side left
+# Terminal: script.py tips_coordinates.csv wall_edge_coordinates.csv video.mp4 --side left
 
 # whisker ROIs
 ROI_Y = (240, 820)

@@ -16,7 +16,7 @@ a = p.parse_args()
 os.makedirs(a.out, exist_ok=True)
 SIDES = ("left", "right")
 
-# Script.py tips_coordinates.csv wall_edge_coordinates.csv
+# Terminal: script.py tips_coordinates.csv wall_edge_coordinates.csv
 
 
 def grid_density_mask(points, bin_size=10, min_hits=100):
