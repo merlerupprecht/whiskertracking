@@ -8,7 +8,7 @@ MAIN_OUTPUT = {"whisker": "tips_coordinates.csv", "wall": "wall_edge_coordinates
 
 def process_video(video_path, cfg, analyses=None):
     analyses = analyses or cfg.analyses
-    if "reach" in analyses:                                          # reach needs both CSVs
+    if "reach" in analyses:                                          
         for flag in ("tips_csv", "wall_edge_csv"):
             if not cfg.outputs[flag]:
                 print(f"  note: OUTPUTS.{flag.upper()} switched on, because reach needs it")
@@ -16,7 +16,7 @@ def process_video(video_path, cfg, analyses=None):
     out_root = cfg.paths.output
     results = {}
     print(f"\n=== {io.video_name(video_path)} ===")
-    for name in ("whisker", "wall", "reach"):                        # reach last: needs whisker + wall
+    for name in ("whisker", "wall", "reach"):                        
         if name not in analyses:
             continue
         folder = io.step_folder(out_root, video_path, name)

@@ -77,8 +77,7 @@ class WallTracker:
         if not self.gpu:
             return self._per_frame(lambda im: cv2.morphologyEx(im, cv2.MORPH_CLOSE, kernel), img)
         fp = self.xp.asarray(kernel.astype(bool))[None]
-        return self.ndi.minimum_filter(self.ndi.maximum_filter(img, footprint=fp, mode="nearest"),
-                                       footprint=fp, mode="nearest")
+        return self.ndi.minimum_filter(self.ndi.maximum_filter(img, footprint=fp, mode="nearest"), footprint=fp, mode="nearest")
 
     def bright_edge(self, raw):
         xp, p = self.xp, self.p

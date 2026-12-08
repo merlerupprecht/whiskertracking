@@ -13,7 +13,6 @@ from . import io
 
 SIDES = ("left", "right")
 
-
 def filter_by_grid_density(points, bin_size=10, min_hits=100):
     if len(points) == 0:
         return points
@@ -183,8 +182,8 @@ class WhiskerTracker:
         ax.set_ylim(info["height"], 0)
         ax.set_aspect("equal", adjustable="box")
         ax.set_title(f"Filtered whisker tip distribution – {io.video_name(video_path)}")
-        ax.set_xlabel("x coordinate (Pixel)")
-        ax.set_ylabel("y coordinate (Pixel)")
+        ax.set_xlabel("x coordinate (pixel)")
+        ax.set_ylabel("y coordinate (pixel)")
         ax.grid(True, alpha=0.25)
         ax.legend(loc="upper center", markerscale=3)
         plt.tight_layout()
@@ -226,7 +225,6 @@ class WhiskerTracker:
             f.write("\n".join(lines) + "\n")
 
 def side_signal(df, side, n_frames):
-    """Outermost tip per frame (x min left, x max right), NaN where no tip."""
     d = df[(df.side == side) & (df.frame < n_frames)]
     sig = np.full(n_frames, np.nan)
     if not d.empty:

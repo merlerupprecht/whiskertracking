@@ -5,7 +5,7 @@ from . import io
 
 SIDES = ("left", "right")
 
-def grid_density_mask(points, bin_size=10, min_hits=15):
+def grid_density_mask(points, bin_size=10, min_hits=100):
     if len(points) == 0:
         return np.zeros(0, bool)
     grid = np.floor(points / bin_size).astype(int)
