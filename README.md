@@ -16,21 +16,21 @@ This vactor marks when touch is *possible* (a proxy for touch epochs), not every
 ```
 whiskertracking/
 ├── config/
-│   ├── params.py           # all parameters
-│   ├── paths_local.py      # local computer
-│   └── paths_cluster.py    # cluster
+│   ├── params.py           # parameters
+│   ├── paths_local.py      # paths + output files for run on local cumputer
+│   └── paths_cluster.py    # paths + output files for run on cluster
 ├── data/
-│   ├── input/              # videos the pipeline runs on
-│   └── output/<video>/     # results, one folder per video: whisker/, wall/, reach/
+│   ├── input/              # input videos
+│   └── output/<video>/     # results (one folder per video: whisker/, wall/, reach/)
 ├── src/
 │   ├── config.py           # loads params.py + one paths file
-│   ├── io.py               # reading/writing (videos, CSVs, folders, video encoder)
+│   ├── io.py               # reading/writing
 │   ├── whisker.py          # class WhiskerTracker (+ quality score)
 │   ├── wall.py             # class WallTracker (GPU if available, else CPU)
-│   ├── reach.py            # wall-in-whisker-reach vector
+│   ├── reach.py            # in-reach vector
 │   └── pipeline.py         # process_video(): all analyses for ONE video
 ├── run_local.py            # run all videos one after another
-└── run_cluster.py          # run ONE video (chosen by index) – for cluster jobs
+└── run_cluster.py          # run ONE video (chosen by index) for cluster jobs
 ```
 
 Only **edit the files in `config/`**. The code in `src/` reads everything from there.
