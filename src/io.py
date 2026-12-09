@@ -14,10 +14,7 @@ def video_name(video_path):
 
 def video_info(video_path):
     cap = cv2.VideoCapture(video_path)
-    info = dict(fps=cap.get(cv2.CAP_PROP_FPS),
-                width=int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
-                height=int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)),
-                n_frames=int(cap.get(cv2.CAP_PROP_FRAME_COUNT)))
+    info = dict(fps=cap.get(cv2.CAP_PROP_FPS), width=int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), height=int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)), n_frames=int(cap.get(cv2.CAP_PROP_FRAME_COUNT)))
     cap.release()
     return info
 
