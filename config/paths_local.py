@@ -10,14 +10,14 @@ class COMPUTE:
 
 class OUTPUTS:
     # whisker
-    TIP_CSV = True
+    TIP_CSV = True                  # required for reach vector 
     TIP_DISTRIBUTION_PLOT = False
     WHITE_PIXEL_RATIO_PLOT = False
     WHISKER_RUN_INFO = True
     WHISKER_VIDEO = True
     OVERLAY_VIDEOS = False
     # wall/
-    WALL_EDGE_CSV = True
+    WALL_EDGE_CSV = True            # required for reach vector
     WALL_PROFILES_NPZ = False
     WALL_VIDEO = True
     # reach/
