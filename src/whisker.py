@@ -1,6 +1,5 @@
 import os
 import time
-from collections import deque
 import cv2
 import numpy as np
 import pandas as pd
@@ -8,7 +7,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from scipy.signal import welch
-from scipy.ndimage import gaussian_filter1d
 from . import io
 
 SIDES = ("left", "right")
@@ -82,25 +80,6 @@ class WhiskerTracker:
             hull.append(q)
         return np.array(hull, dtype=np.int32), clean, tips
 
-    @staticmethod
-    def smooth_hull(history, sigma_y=2.0):
-        valid = [ln for ln in history if ln is not None and len(ln) >= 2]
-        if not valid:
-            return None
-        if len(valid) == 1:
-            pts = valid[0].astype(np.float32)
-        else:
-            y_min = max(int(ln[:, 1].min()) for ln in valid)
-            y_max = min(int(ln[:, 1].max()) for ln in valid)
-            if (y_max - y_min) < 5:
-                pts = valid[-1].astype(np.float32)
-            else:
-                y_grid = np.linspace(y_min, y_max, num=30)
-                xs = [np.interp(y_grid, ln[np.argsort(ln[:, 1]), 1], ln[np.argsort(ln[:, 1]), 0]) for ln in valid]
-                pts = np.column_stack([np.mean(xs, axis=0), y_grid])
-        if len(pts) >= 3:
-            pts[:, 0] = gaussian_filter1d(pts[:, 0], sigma=sigma_y, mode="nearest")
-        return np.round(pts).astype(np.int32)
 
     def run(self, video_path, out_dir):
         t_start = time.perf_counter()
@@ -111,7 +90,6 @@ class WhiskerTracker:
         rows, ratios = [], {s: [] for s in SIDES}
         pts = {s: [] for s in SIDES}
         dropped = {"left": 0, "right": 0, "any": 0}
-        history = {s: deque(maxlen=5) for s in SIDES}
         prev, first_frame, n_proc = None, None, 0
 
         for idx, frame in io.iter_frames(video_path):
@@ -142,11 +120,7 @@ class WhiskerTracker:
                 if out_frame is not None:
                     self.crop(out_frame, s)[clean > 0] = colors.whisker_overlay
                     if line is not None:
-                        line = line + np.array([x0, y0])
-                    history[s].append(line)
-                    sm = self.smooth_hull(history[s])
-                    if sm is not None:
-                        cv2.polylines(out_frame, [sm], isClosed=False, color=tuple(colors.envelope), thickness=2)
+                        cv2.polylines(out_frame, [line + np.array([x0, y0], np.int32)], isClosed=False, color=tuple(colors.envelope), thickness=2)
             dropped["any"] += bad
             if writer is not None:
                 writer.write(out_frame)
