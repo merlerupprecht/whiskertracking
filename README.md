@@ -56,7 +56,7 @@ Every CSV, plot and video has its own switch (`True` / `False`). Overlay videos 
 ```bash
 python run_local.py                                    # all videos in data/input
 python run_local.py --video data/input/X.mp4           # only one video
-python run_local.py --analyses wall reach              # only one analysis
+python run_local.py --analysis wall reach              # only one analysis (for "reach" it is only possible if "wall" and "whisker" are already done)
 python run_local.py --paths config/paths_cluster.py    # with another paths file
 ```
 ---
@@ -113,3 +113,20 @@ grid density filter (10 × 10 px cells with ≥ `MIN_HITS` tips). For each frame
 | `CUDA not available … -> CPU` | CuPy not installed in this environment or no usable GPU; the wall tracking runs on the CPU |
 | `reach needs …tips_coordinates.csv` | Run the whisker and wall analyses first (or together with reach) |
 | `config has no entry '…'` | A parameter is missing or misspelt in `params.py` |
+
+---
+
+## 6. Running on the cluster
+
+`run_cluster.py` runs the **same pipeline** as `run_local.py`, but for **exactly one video**. So many videos can be processed in parallel at the same time. Which video is processed is given by the video **index** in the sorted list of input videos in `PATHS.INPUT` (stating with 0 for the first video).
+
+Without `--index`, the script takes the index from the SLURM variable `SLURM_ARRAY_TASK_ID`. If it is started
+outside a SLURM job without `--index`, it stops with `Video index -1 not in 0..N`.
+
+### Options of `run_cluster.py`
+| Option | Meaning |
+|---|---|
+| `--index i` | process video number `i` (default: `SLURM_ARRAY_TASK_ID`) |
+| `--count` | only print the number of videos in `PATHS.INPUT` |
+| `--analysis whisker wall reach` | run only one of these analysis (default: `ANALYSIS` in `params.py`) |
+| `--paths`, `--params` | other config files (default: `config/paths_cluster.py`, `config/params.py`) |
