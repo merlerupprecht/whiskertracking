@@ -2,4 +2,5 @@ Data
 
 .venv
 *.npy
+__pycache__/
 
