@@ -32,7 +32,7 @@ def in_reach_vector(tips, wall, n_frames, bin_size, min_hits, min_rows=1):
         row["inside"] = (row.x >= row.reach_x) if side == "left" else (row.x <= row.reach_x)
         n_inside = row.groupby("frame").inside.sum()
         v = np.zeros(n_frames, bool)
-        v[n_inside.index[n_inside >= min_rows].to_numpy()] = True
+        v[n_inside.index[n_inside >= min_rows].to_numpy(dtype=int)] = True
         out[f"in_reach_{side}"] = v
     out["in_reach_any"] = out.in_reach_left | out.in_reach_right
     return out
