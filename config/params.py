@@ -1,4 +1,4 @@
-STEPS = ["whisker", "wall", "reach"]
+ANALYSIS = ["whisker", "wall", "reach"]
 OVERWRITE = True       #false: skip a step if its output already exists
 
 class ROIS:
