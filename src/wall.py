@@ -1,3 +1,8 @@
+"""
+Tracks the left and right wall as an edge per image row. The wall is treated as rigid: its shape is estimated once from clear frames, and only a horizontal offset is tracked per frame. 
+Afterwards, static phases are set to a constant position and driving phases to a straight line. 
+Image processing runs in batches on the GPU (CuPy) if available, otherwise on the CPU with OpenCV.
+"""
 import os
 from collections import deque
 import cv2
@@ -20,7 +25,8 @@ ELLIPSE7 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
 
 def select_backend(device="auto"):
     '''
-    This function does x.
+    This function chooses between gpu and cpu. With "auto" the gpu is used if CuPy and a working Nvidia gpu are available, otherwise the cpu. 
+    "cpu" forces the cpu, and "cuda" stops with an error if no gpu can be used.
     '''
     if device != "cpu":
         try:
@@ -39,12 +45,18 @@ def select_backend(device="auto"):
 
 def to_cpu(a):
     '''
-    This function does x.
+    This function copies an array from gpu memory back to normal memory. Arrays that are already on the cpu are returned unchanged.
     '''
     return a.get() if hasattr(a, "get") else a
 
 class WallTracker:
+    '''
+    This class tracks both walls in a whole video using the parameters from the config.
+    '''
     def __init__(self, cfg):
+        '''
+        This function reads the wall parameters and ROIs from the config and selects the gpu or cpu backend.
+        '''
         self.cfg = cfg
         self.p = cfg.wall
         r = cfg.rois.wall
@@ -58,13 +70,13 @@ class WallTracker:
     @staticmethod
     def _per_frame(fn, img):
         '''
-        This function does x.
+        This function applies an OpenCV function to every frame of a batch separately (cpu only).
         '''
         return np.stack([fn(np.ascontiguousarray(im)) for im in img])
 
     def gray(self, bgr):
         '''
-        This function does x.
+        This function converts a batch of colour frames to grayscale with the same formula as OpenCV, on gpu or cpu.
         '''
         xp = self.xp
         b, g, r = (bgr[..., k].astype(xp.int32) for k in range(3))           
@@ -72,7 +84,7 @@ class WallTracker:
 
     def gauss(self, img, kx, ky):
         '''
-        This function does x.
+        This function applies a Gaussian filter to a batch of frames.
         '''
         if not self.gpu:
             kxa, kya = np.asarray(kx, np.float64), np.asarray(ky, np.float64)
@@ -84,7 +96,7 @@ class WallTracker:
 
     def opening(self, img, kernel):
         '''
-        This function does x.
+        Morphological opening which removes small bright structures such as whiskers.
         '''
         if not self.gpu:
             return self._per_frame(lambda im: cv2.morphologyEx(im, cv2.MORPH_OPEN, kernel), img)
@@ -93,7 +105,7 @@ class WallTracker:
 
     def closing(self, img, kernel):
         '''
-        This function does x.
+        Morphological closing which fills small dark gaps.
         '''
         if not self.gpu:
             return self._per_frame(lambda im: cv2.morphologyEx(im, cv2.MORPH_CLOSE, kernel), img)
@@ -102,7 +114,8 @@ class WallTracker:
 
     def bright_edge(self, raw):
         '''
-        This function does x.
+        This function finds the edge of a bright wall in every image row. 
+        The edge is the inner end of the first bright band seen from the image border.
         '''
         xp, p = self.xp, self.p
         m = (self.gauss(raw, K5, K5) >= p.bright_th).astype(xp.uint8)
@@ -116,7 +129,8 @@ class WallTracker:
 
     def gradient_edge(self, raw, mirror):
         '''
-        This function does x.
+        This function finds the edge of a dark or bright wall in every row from the brightness gradient, after gamma correction and removal of thin whiskers. 
+        The first step above GRAD_TH is refined to the strongest step within REFINE pixels. Rows that are too dark behind the edge are discarded.
         '''
         xp, p = self.xp, self.p
         k = np.ones((11, 3), np.uint8)                                      
@@ -140,7 +154,8 @@ class WallTracker:
 
     def detect_edges(self, frames, side):
         '''
-        This function does x.
+        This function cuts out the wall region of one side and calls bright_edge or gradient_edge according to EDGE_MODE. 
+        The result is the distance of the edge from the outer image border for every row.
         '''
         x0, x1 = self.roi_x[side]
         raw = self.gray(frames[:, :, x0:x1])
@@ -152,7 +167,8 @@ class WallTracker:
 
     def motion(self, frames, prev_gray):
         '''
-        This function does x.
+        This function finds the first moving pixel per row from the outer border, using the diff. to the previous frame. 
+        Optional motion correction of the dark wall.
         '''
         xp = self.xp
         gray = self.gauss(self.gray(frames), K3, K3).astype(xp.int16)
@@ -170,7 +186,7 @@ class WallTracker:
     @staticmethod
     def remove_outliers(d):
         '''
-        This function does x.
+        This function compares the edge of every row with a median profile and removes rows that deviate by more than 30 pixels.
         '''
         y = np.arange(len(d))
         ok = ~np.isnan(d)
@@ -182,7 +198,7 @@ class WallTracker:
     @staticmethod
     def smooth(d):
         '''
-        This function does x.
+        This function fills gaps in the edge profile by interpolation and smooths it along the rows with a median and a Gaussian filter.
         '''
         y = np.arange(len(d))
         ok = ~np.isnan(d)
@@ -195,21 +211,23 @@ class WallTracker:
 
     def to_x(self, d, side):
         '''
-        This function does x.
+        This function converts the distance from the outer border into the x coordinate in the full image.
         '''
         x0, x1 = self.roi_x[side]
         return x0 + d if side == "left" else x1 - 1 - d
 
     def track(self, video_path):
         '''
-        This function does x.
+        This function reads the video in batches, detects the edges and tracks each wall as a rigid shape plus an offset per frame. 
+        The shape is estimated from up to SHAPE_FRAMES clear frames. Tracking restarts after START_FRAMES clear frames if the edge no longer matches.
         '''
         p = self.p
         S = {s: dict(shape=None, buf=[], offset=None, count=0, clear=deque(maxlen=p.start_frames), offsets=[], motion=[]) for s in SIDES}
 
         def step(st, d, rows_ok):
             '''
-            This function does x.
+            This function updates the offset of one wall for one frame. If enough rows match the known shape, only the offset is shifted (and the shape refined). 
+            Otherwise tracking is restarted from clear frames, and the wall is marked as absent if it leaves the image.
             '''
             o, sh = st["offset"], st["shape"]
             clear = rows_ok >= p.start_rows and np.nanmedian(d) >= p.min_width
@@ -254,7 +272,7 @@ class WallTracker:
 
     def fit_line(self, off, s0, s1):
         '''
-        This function does x.
+        This function fits a robust straight line to the wall offset within one driving phase. Returns 'None' if too few points remain.
         '''
         p = self.p
         t, y = np.arange(s0, s1), off[s0:s1]
@@ -271,7 +289,7 @@ class WallTracker:
 
     def fix_static(self, off, motion_dist, shape, use_motion):
         '''
-        This function does x.
+        This function post-processes the offset over time.
         '''
         p = self.p
         off = np.array(off, dtype=np.float64)
@@ -328,7 +346,8 @@ class WallTracker:
 
     def run(self, video_path, out_dir):
         '''
-        This function does x.
+        This function tracks both walls, post-processes them and computes the final edge per frame and row.
+        Writes the outputs and returns the path of the wall edge csv.
         '''
         S = self.track(video_path)
         final = {}
