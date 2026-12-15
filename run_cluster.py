@@ -1,3 +1,8 @@
+"""
+Starts the pipeline on the cluster and processes exactly one video per job, so many videos can run in parallel. 
+The video is chosen by its index in the sorted input folder, either with --index or automatically from SLURM_ARRAY_TASK_ID. 
+--count prints the number of videos to size the job array.
+"""
 import argparse
 import os
 import sys
