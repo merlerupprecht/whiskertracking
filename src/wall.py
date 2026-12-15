@@ -19,6 +19,9 @@ ELLIPSE7 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
 
 
 def select_backend(device="auto"):
+    '''
+    This function does x.
+    '''
     if device != "cpu":
         try:
             import cupy as cp
@@ -35,6 +38,9 @@ def select_backend(device="auto"):
     return np, sndi, "CPU (OpenCV)"
 
 def to_cpu(a):
+    '''
+    This function does x.
+    '''
     return a.get() if hasattr(a, "get") else a
 
 class WallTracker:
@@ -51,14 +57,23 @@ class WallTracker:
 
     @staticmethod
     def _per_frame(fn, img):
+        '''
+        This function does x.
+        '''
         return np.stack([fn(np.ascontiguousarray(im)) for im in img])
 
     def gray(self, bgr):
+        '''
+        This function does x.
+        '''
         xp = self.xp
         b, g, r = (bgr[..., k].astype(xp.int32) for k in range(3))           
         return ((b * 1868 + g * 9617 + r * 4899 + 8192) >> 14).astype(xp.uint8)
 
     def gauss(self, img, kx, ky):
+        '''
+        This function does x.
+        '''
         if not self.gpu:
             kxa, kya = np.asarray(kx, np.float64), np.asarray(ky, np.float64)
             return self._per_frame(lambda im: cv2.sepFilter2D(im, -1, kxa, kya, borderType=cv2.BORDER_REFLECT_101), img).astype(np.float32)
@@ -68,18 +83,27 @@ class WallTracker:
         return xp.clip(xp.floor(f + 0.5), 0, 255)
 
     def opening(self, img, kernel):
+        '''
+        This function does x.
+        '''
         if not self.gpu:
             return self._per_frame(lambda im: cv2.morphologyEx(im, cv2.MORPH_OPEN, kernel), img)
         fp = self.xp.asarray(kernel.astype(bool))[None]
         return self.ndi.maximum_filter(self.ndi.minimum_filter(img, footprint=fp, mode="nearest"), footprint=fp, mode="nearest")
 
     def closing(self, img, kernel):
+        '''
+        This function does x.
+        '''
         if not self.gpu:
             return self._per_frame(lambda im: cv2.morphologyEx(im, cv2.MORPH_CLOSE, kernel), img)
         fp = self.xp.asarray(kernel.astype(bool))[None]
         return self.ndi.minimum_filter(self.ndi.maximum_filter(img, footprint=fp, mode="nearest"), footprint=fp, mode="nearest")
 
     def bright_edge(self, raw):
+        '''
+        This function does x.
+        '''
         xp, p = self.xp, self.p
         m = (self.gauss(raw, K5, K5) >= p.bright_th).astype(xp.uint8)
         m = self.opening(m, ELLIPSE7)                                        
@@ -91,6 +115,9 @@ class WallTracker:
         return xp.where(has, end - 1, xp.nan).astype(xp.float32)
 
     def gradient_edge(self, raw, mirror):
+        '''
+        This function does x.
+        '''
         xp, p = self.xp, self.p
         k = np.ones((11, 3), np.uint8)                                      
         g = self.closing(self.opening(self.gamma[raw], k), k)
@@ -112,6 +139,9 @@ class WallTracker:
         return xp.where(hit.any(axis=2) & (inside > p.min_level), dist, xp.nan).astype(xp.float32)
 
     def detect_edges(self, frames, side):
+        '''
+        This function does x.
+        '''
         x0, x1 = self.roi_x[side]
         raw = self.gray(frames[:, :, x0:x1])
         if self.p.edge_mode[side] == "bright":
@@ -121,6 +151,9 @@ class WallTracker:
         return to_cpu(d)
 
     def motion(self, frames, prev_gray):
+        '''
+        This function does x.
+        '''
         xp = self.xp
         gray = self.gauss(self.gray(frames), K3, K3).astype(xp.int16)
         prevs = xp.concatenate([gray[:1] if prev_gray is None else prev_gray[None], gray[:-1]], axis=0)
@@ -136,6 +169,9 @@ class WallTracker:
 
     @staticmethod
     def remove_outliers(d):
+        '''
+        This function does x.
+        '''
         y = np.arange(len(d))
         ok = ~np.isnan(d)
         if ok.sum() < 20:
@@ -145,6 +181,9 @@ class WallTracker:
 
     @staticmethod
     def smooth(d):
+        '''
+        This function does x.
+        '''
         y = np.arange(len(d))
         ok = ~np.isnan(d)
         if ok.sum() < 20:
@@ -155,14 +194,23 @@ class WallTracker:
         return out
 
     def to_x(self, d, side):
+        '''
+        This function does x.
+        '''
         x0, x1 = self.roi_x[side]
         return x0 + d if side == "left" else x1 - 1 - d
 
     def track(self, video_path):
+        '''
+        This function does x.
+        '''
         p = self.p
         S = {s: dict(shape=None, buf=[], offset=None, count=0, clear=deque(maxlen=p.start_frames), offsets=[], motion=[]) for s in SIDES}
 
         def step(st, d, rows_ok):
+            '''
+            This function does x.
+            '''
             o, sh = st["offset"], st["shape"]
             clear = rows_ok >= p.start_rows and np.nanmedian(d) >= p.min_width
             diff = d - (sh + o) if o is not None else np.full_like(d, np.nan)
@@ -205,6 +253,9 @@ class WallTracker:
         return S
 
     def fit_line(self, off, s0, s1):
+        '''
+        This function does x.
+        '''
         p = self.p
         t, y = np.arange(s0, s1), off[s0:s1]
         ok = ~np.isnan(y)
@@ -219,6 +270,9 @@ class WallTracker:
         return lambda tt: k * np.asarray(tt) + c
 
     def fix_static(self, off, motion_dist, shape, use_motion):
+        '''
+        This function does x.
+        '''
         p = self.p
         off = np.array(off, dtype=np.float64)
         final = off.copy()
@@ -273,6 +327,9 @@ class WallTracker:
         return final
 
     def run(self, video_path, out_dir):
+        '''
+        This function does x.
+        '''
         S = self.track(video_path)
         final = {}
         for s in SIDES:
