@@ -52,7 +52,7 @@ class PATHS:
 Choose the parameters in (`config/params.py`) and which files are written in (`class OUTPUTS` in the paths file).
 Every CSV, plot and video has its own switch (`True` / `False`). Overlay videos are slow for long recordings, so they are switched off by default. If `reach` runs, the two CSVs it needs are always written.
 
-### Step 4 – Run
+### Step 4: Run
 ```bash
 python run_local.py                                    # all videos in data/input
 python run_local.py --video data/input/X.mp4           # only one video
