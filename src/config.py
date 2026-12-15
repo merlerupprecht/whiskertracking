@@ -19,6 +19,9 @@ class Cfg(dict):
     __setattr__ = dict.__setitem__
 
 def _wrap(obj):
+    '''
+    Converts dictionaries into cfg objects, so attribute access works on every level.
+    '''
     if isinstance(obj, dict):
         return Cfg({k: _wrap(v) for k, v in obj.items()})
     if isinstance(obj, list):
@@ -26,12 +29,18 @@ def _wrap(obj):
     return obj
 
 def _merge(a, b):
+    '''
+    This function is used to combine the parameter file and the paths file into one configuration.
+    '''
     out = dict(a)
     for k, v in b.items():
         out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
     return out
 
 def _load(path):
+    '''
+    This funciton executes a python config file and collets all uppercase names and converts them to lowercase.
+    '''
     spec = importlib.util.spec_from_file_location("config_module", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -44,6 +53,9 @@ def _load(path):
     return {k.lower(): convert(v) for k, v in vars(module).items() if k.isupper()}
 
 def load_config(paths_file, params_file=os.path.join("config", "params.py")):
+    '''
+    This function loads the parameter file and the paths file, merges them and returns one cfg object. Relative paths are resolved from the project folder, so the scripts work regardless of where they are started.
+    '''
     data = {}
     for f in (params_file, paths_file):
         f = f if os.path.isabs(f) else os.path.join(PROJECT_ROOT, f)
