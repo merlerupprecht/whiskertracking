@@ -1,3 +1,7 @@
+"""
+Detects whisker tips in every frame and for both sides of the face. Moving pixels are found by frame differencing, thin and elongated components that reach the face are kept as whiskers, and the outermost pixel of each component is taken as its tip. 
+Besides the tip coordinates, the file computes a quality score of the tracking and writes the plots and an optional overlay video.
+"""
 import os
 import time
 import cv2
@@ -13,7 +17,7 @@ SIDES = ("left", "right")
 
 def filter_by_grid_density(points, bin_size=10, min_hits=100):
     '''
-    This function does x.
+    This function divides the image into 10x10 grid cells and keeps only points that lie in cells with at least 100 hits.
     '''
     if len(points) == 0:
         return points
@@ -23,6 +27,9 @@ def filter_by_grid_density(points, bin_size=10, min_hits=100):
 
 class WhiskerTracker:
     def __init__(self, cfg):
+        '''
+        This function reads the whisker parameters and ROIs from the config and creates a CLAHE contrast enhancer.
+        '''
         self.cfg = cfg
         self.p = cfg.whisker
         r = cfg.rois.whisker
@@ -32,21 +39,21 @@ class WhiskerTracker:
 
     def crop(self, frame, side):
         '''
-        This function does x.
+        This function cuts out the ROIs.
         '''
         (y0, y1), (x0, x1) = self.roi_y, self.roi_x[side]
         return frame[y0:y1, x0:x1]
 
     def enhanced_gray(self, crop_bgr):
         '''
-        This function does x.
+        This function does converts frame to gray-scale, enhances local contrast and smooths it with a 3x3 Gaussian filter.
         '''
         gray = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY)
         return cv2.GaussianBlur(self.clahe.apply(gray), (3, 3), 0)
 
     def motion_mask(self, prev_gray, curr_gray):
         '''
-        This function does x.
+        This function computes the abs. diff. between 2 consecutive frames and marks all pixels above 6 as moving (white).
         '''
         diff = cv2.absdiff(curr_gray, prev_gray)
         _, mask = cv2.threshold(diff, self.p.motion_threshold, 255, cv2.THRESH_BINARY)
@@ -54,7 +61,8 @@ class WhiskerTracker:
 
     def outer_tip_envelope(self, mask, side):
         '''
-        This function does x.
+        This function bridges small gaps in the motion mask and keeps only thin, elongated components that reach the inner margin near the face. 
+        Returns one tip per component (its outermost pixel), the cleaned mask, and the convex outer envelope through the tips.
         '''
         h, w = mask.shape
         kernel = np.ones((3, self.p.max_gap * 2 + 1), np.uint8)
@@ -98,7 +106,8 @@ class WhiskerTracker:
 
     def run(self, video_path, out_dir):
         '''
-        This function does x.
+        This function processes the whole video: detects tips per frame and side and discards frames whose white pixel ratio is too high (> 4%). 
+        Writes the outputs switched on in OUTPUTS and returns the path of the tips CSV.
         '''
         t_start = time.perf_counter()
         info = io.video_info(video_path)
@@ -162,7 +171,7 @@ class WhiskerTracker:
 
     def save_tip_plot(self, path, pts, info, bg_frame, video_path):
         '''
-        This function does x.
+        This function saves a plot of all tip positions of the video after the grid density filter, on top of the first frame.
         '''
         g = self.cfg.grid_filter
         fig, ax = plt.subplots(figsize=(10 * info["width"] / info["height"], 10))
@@ -187,7 +196,7 @@ class WhiskerTracker:
 
     def save_ratio_plot(self, path, ratios, video_path):
         '''
-        This function does x.
+        This function saves a plot of the white pixel ratio per frame for both sides.
         '''
         plt.figure(figsize=(14, 5))
         plt.plot(ratios["left"], label="ROI Left", color="royalblue", alpha=0.8, linewidth=1)
@@ -205,7 +214,7 @@ class WhiskerTracker:
 
     def save_run_info(self, path, video_path, info, n_proc, dropped, scores, seconds):
         '''
-        This function does x.
+        This function writes a text file with the run info.
         '''
         pct = lambda k: 100 * dropped[k] / n_proc if n_proc else 0.0
         L, R = scores["left"], scores["right"]
@@ -227,7 +236,7 @@ class WhiskerTracker:
 
 def side_signal(df, side, n_frames):
     '''
-    This function does x.
+    This function returns the position of the outermost tip per frame for one side (NaN for frames without tips). Used to compute the quality score.
     '''
     d = df[(df.side == side) & (df.frame < n_frames)]
     sig = np.full(n_frames, np.nan)
@@ -238,7 +247,7 @@ def side_signal(df, side, n_frames):
 
 def score_side(df, side, n_frames, fps, band=(3, 25), n_expected=(2, 10)):
     '''
-    This function does x.
+    This function computes the 4 subscores of the quality score, for one side.
     '''
     d = df[df.side == side]
     frames_with = d.groupby("frame").size()
@@ -265,7 +274,7 @@ def score_side(df, side, n_frames, fps, band=(3, 25), n_expected=(2, 10)):
 
 def score_run(df, n_frames, fps, band=(3, 25), n_expected=(2, 10)):
     '''
-    This function does x.
+    This function computes the quality score for both sides and averages them. Returns the averaged score and the scores of each side.
     '''
     L = score_side(df, "left", n_frames, fps, band, n_expected)
     R = score_side(df, "right", n_frames, fps, band, n_expected)
