@@ -1,3 +1,8 @@
+"""
+Combines whisker and wall tracking into the wall-in-reach vector. 
+For each side, the whisker reach is defined as the outer border of all tips of the video after the grid density filter. 
+A frame is marked True if the wall edge lies at or within this reach in at least MIN_ROWS image rows.
+"""
 import os
 import numpy as np
 import pandas as pd
@@ -7,7 +12,7 @@ SIDES = ("left", "right")
 
 def grid_density_mask(points, bin_size=10, min_hits=100):
     '''
-    This function does x.
+    This function divides the image into 10x10 grid cells and returns, for every point, whether its cell contains at least 100 points. Same filter as in the tip distribution plot.
     '''
     if len(points) == 0:
         return np.zeros(0, bool)
@@ -17,7 +22,8 @@ def grid_density_mask(points, bin_size=10, min_hits=100):
 
 def whisker_reach(tips, side, bin_size, min_hits):
     '''
-    This function does x.
+    This function filters the tips of one side with the grid density mask and returns the outermost remaining tip for every grid row. 
+    This defines the whisker reach of the whole video for that side.
     '''
     t = tips[tips.side == side]
     pts = t[["x_global", "y_global"]].to_numpy(np.float32)
@@ -27,7 +33,8 @@ def whisker_reach(tips, side, bin_size, min_hits):
 
 def in_reach_vector(tips, wall, n_frames, bin_size, min_hits, min_rows=1):
     '''
-    This function does x.
+    This function compares, for every frame and side, the wall edge with the whisker reach in each grid row. 
+    Returns a table with one row per frame and the columns in_reach_left, in_reach_right and in_reach_any. Frames without a wall are False.
     '''
     out = pd.DataFrame({"frame": np.arange(n_frames)})
     for side in SIDES:
@@ -48,14 +55,14 @@ def in_reach_vector(tips, wall, n_frames, bin_size, min_hits, min_rows=1):
 
 def epochs(vec, side):
     '''
-    This function does x.
+    This function groups consecutive True frames into episodes and returns their start frame, end frame and length.
     '''
     runs = np.flatnonzero(np.diff(np.r_[0, vec.astype(int), 0]))
     return [dict(side=side, start_frame=s, end_frame=e - 1, n_frames=e - s) for s, e in zip(runs[::2], runs[1::2])]
 
 def run(tips_csv, wall_csv, n_frames, out_dir, cfg):
     '''
-    This function does x.
+    This function reads the tips and wall csv files, computes the wall-in-reach vector and writes the outputs switched on in OUTPUTS. Returns the path of the in-reach csv.
     '''
     g, outputs = cfg.grid_filter, cfg.outputs
     tips, wall = io.read_csv(tips_csv), io.read_csv(wall_csv)
