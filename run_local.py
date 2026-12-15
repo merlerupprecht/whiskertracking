@@ -1,3 +1,7 @@
+"""
+Starts the pipeline on a local computer and processes all videos in the input folder one after another. 
+Uses config/paths_local.py and config/params.py. A single video or selected analysis can be chosen with --video and --analysis.
+"""
 import argparse
 import time
 from src.config import load_config
