@@ -1436,7 +1436,7 @@ wheels = [
 [[package]]
 name = "whiskertracking"
 version = "0.1.0"
-source = { editable = "." }
+source = { virtual = "." }
 dependencies = [
     { name = "ffmpeg-python" },
     { name = "imageio-ffmpeg" },
