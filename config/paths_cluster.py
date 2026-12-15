@@ -5,7 +5,7 @@ class PATHS:
 VIDEO_PATTERN = "*.mp4"
 
 class COMPUTE:
-    DEVICE = "auto"
+    DEVICE = "auto"         #"auto", "cuda", "cpu"
     BATCH = 128
 
 class OUTPUTS:
