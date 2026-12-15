@@ -1,3 +1,8 @@
+"""
+Runs all selected analysis for one video in the order whisker => wall => reach. 
+Whisker and wall tracking are independent and each read the video themselves, while reach combines their csv files. 
+Used by both run_local.py and run_cluster.py.
+"""
 import os
 from . import io, reach
 from .whisker import WhiskerTracker
@@ -6,6 +11,11 @@ from .wall import WallTracker
 MAIN_OUTPUT = {"whisker": "tips_coordinates.csv", "wall": "wall_edge_coordinates.csv", "reach": "object_in_reach.csv"}
 
 def process_video(video_path, cfg, analysis=None):
+    '''
+    Runs the selected analysis for one video and saves the results in output/<video>/<step>/. 
+    Existing results are skipped if OVERWRITE is False. If reach is selected, the tips and wall csv files are switched on automatically. 
+    Returns the paths of the main CSV files.
+    '''
     analysis = analysis or cfg.analysis
     if "reach" in analysis:                                          
         for flag in ("tips_csv", "wall_edge_csv"):
