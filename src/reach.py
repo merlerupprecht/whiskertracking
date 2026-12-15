@@ -6,6 +6,9 @@ from . import io
 SIDES = ("left", "right")
 
 def grid_density_mask(points, bin_size=10, min_hits=100):
+    '''
+    This function does x.
+    '''
     if len(points) == 0:
         return np.zeros(0, bool)
     grid = np.floor(points / bin_size).astype(int)
@@ -13,6 +16,9 @@ def grid_density_mask(points, bin_size=10, min_hits=100):
     return counts[inverse.ravel()] >= min_hits
 
 def whisker_reach(tips, side, bin_size, min_hits):
+    '''
+    This function does x.
+    '''
     t = tips[tips.side == side]
     pts = t[["x_global", "y_global"]].to_numpy(np.float32)
     keep = t[grid_density_mask(pts, bin_size, min_hits)].copy()
@@ -20,6 +26,9 @@ def whisker_reach(tips, side, bin_size, min_hits):
     return keep.groupby("cy").x_global.min() if side == "left" else keep.groupby("cy").x_global.max()
 
 def in_reach_vector(tips, wall, n_frames, bin_size, min_hits, min_rows=1):
+    '''
+    This function does x.
+    '''
     out = pd.DataFrame({"frame": np.arange(n_frames)})
     for side in SIDES:
         reach = whisker_reach(tips, side, bin_size, min_hits)
@@ -38,10 +47,16 @@ def in_reach_vector(tips, wall, n_frames, bin_size, min_hits, min_rows=1):
     return out
 
 def epochs(vec, side):
+    '''
+    This function does x.
+    '''
     runs = np.flatnonzero(np.diff(np.r_[0, vec.astype(int), 0]))
     return [dict(side=side, start_frame=s, end_frame=e - 1, n_frames=e - s) for s, e in zip(runs[::2], runs[1::2])]
 
 def run(tips_csv, wall_csv, n_frames, out_dir, cfg):
+    '''
+    This function does x.
+    '''
     g, outputs = cfg.grid_filter, cfg.outputs
     tips, wall = io.read_csv(tips_csv), io.read_csv(wall_csv)
     vec = in_reach_vector(tips, wall, n_frames, g.bin_size, g.min_hits, cfg.reach.min_rows)
