@@ -1,9 +1,16 @@
+"""
+Loads the configuration of the pipeline from two python files: a shared parameter file (params.py) and a computer-specific paths file (paths_local.py or paths_cluster.py).
+All uppercase names are read, classes becone groups, and everything is merged into one object.
+"""
 import os
 import importlib.util
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 class Cfg(dict):
+    '''
+    A dictionary that also allows attribute access (e.g. cfg.wall.bright_th instead of cfg["wall]["bright_th]).
+    '''
     def __getattr__(self, key):
         try:
             return self[key]
