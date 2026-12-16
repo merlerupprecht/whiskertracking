@@ -1,6 +1,6 @@
 class PATHS:
-    INPUT = "Data/input"
-    OUTPUT = "Data/output"
+    INPUT = "data/input"
+    OUTPUT = "data/output"
 
 VIDEO_PATTERN = "*.mp4"
 
