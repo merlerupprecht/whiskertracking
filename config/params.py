@@ -17,7 +17,7 @@ class COLORS:
 class WHISKER:
     MOTION_THRESHOLD = 6            # Minimum change in gray value between two consecutive frames for a pixel to count as moving
     MAX_GAP = 20                    # Max. horizontal gap (px) that is closed along a whisker => interrupted whiskers are joined into one component
-    INNER_MARGIN = 25               # a component only conts as a whisker if it reaches within this many px of the inner ROI border
+    INNER_MARGIN = 25               # a component only counts as a whisker if it reaches within this many px of the inner ROI border
     MAX_COMPONENT_THICKNESS = 15    # max. horizontal mean thickness of a component (area/width in px)
     MIN_ASPECT_RATIO = 1.5          # a component must be at least this many times wider than it is high => only horizontally elongated structures are kept 
     MAX_WHITE_RATIO = 0.04          # max share of white pixels in the cleaned mask of one side (0.04 = 4 %). If exceeded => frame is discarded for that side
@@ -27,7 +27,7 @@ class WHISKER:
     SCORE_BAND_HZ = [3, 25]         # frequency range (Hz) of whisking (for quality score)
     SCORE_N_TIPS = [2, 10]          # plausible number of tips per side and frame (for quality score)
 
-#Used for tip distriution plot and for whisker reach
+# Used for tip distriution plot and for whisker reach
 class GRID_FILTER:
     BIN_SIZE = 10                   # size (px) of grid cells into which the image is divided
     MIN_HITS = 100                  # min number of tips in a grid cell to be kept
@@ -40,7 +40,7 @@ class WALL:
     STEP = 6                    # Gradient mode: the brightness step is measured between two points 2 × STEP px apart
     REFINE = 30                 # gradient mode: after 1st step above grad_th => edge is moved to the strongest step within this many px
     MIN_LEVEL = 8               # gradient mode: min brightness just inside the edge
-    MAX_JUMP = 20               # gradient mode: max deviation (px) of the edge in one row from the predicted position (shape + offset) for that row to count as matching
+    MAX_JUMP = 20               # max deviation (px) of the edge in one row from the predicted position (shape + offset) for that row to count as matching
     START_ROWS = 0.85           # Share of rows (85 %) in which an edge must be found for a frame to count as "clear". Only clear frames can start the tracking or refine the wall shape
     START_FRAMES = 10           # Number of consecutive clear frames required before a wall is (re)started
     SHAPE_FRAMES = 300          # Number of clear frames from which the wall shape is estimated (median)
