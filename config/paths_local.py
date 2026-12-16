@@ -1,6 +1,6 @@
 class PATHS:
-    INPUT = "data/input"
-    OUTPUT = "data/output"
+    INPUT = "Data/input"
+    OUTPUT = "Data/output"
 
 VIDEO_PATTERN = "*.mp4"
 
@@ -15,7 +15,6 @@ class OUTPUTS:
     WHITE_PIXEL_RATIO_PLOT = False
     WHISKER_RUN_INFO = True
     WHISKER_VIDEO = True
-    OVERLAY_VIDEOS = False
     # wall
     WALL_EDGE_CSV = True           
     WALL_PROFILES_NPZ = False
