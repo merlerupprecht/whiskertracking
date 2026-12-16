@@ -1,6 +1,6 @@
 class PATHS:
-    INPUT = "data/input"
-    OUTPUT = "data/output"
+    INPUT = "/lustre/scratch/data/<user>-<workspace-name>/videos"   # e.g. "/lustre/scratch/data/s14berli_hpc-whiskertracking/videos"
+    OUTPUT = "/lustre/scratch/data/<user>-<workspace-name>/output"  # e.g. "/lustre/scratch/data/s14berli_hpc-whiskertracking/output"
 
 VIDEO_PATTERN = "*.mp4"
 
