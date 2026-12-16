@@ -3,4 +3,5 @@ Data
 .venv
 *.npy
 __pycache__/
-
+.vscode
+.python-version
