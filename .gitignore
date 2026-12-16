@@ -1,7 +1,7 @@
-Data
-
+Data/
+data/
+logs/
 .venv
 *.npy
 __pycache__/
 .vscode
-.python-version
