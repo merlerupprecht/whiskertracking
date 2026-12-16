@@ -44,8 +44,9 @@ if (( N == 0 )); then
     exit 1
 fi
 if (( TASK_ID == 0 && N > TASK_MAX + 1 )); then
-    echo "WARNING: ${N} videos, but the array only goes to ${TASK_MAX}: videos ${TASK_MAX}+1 to $(( N - 1 )) are not processed." >&2
+    echo "WARNING: ${N} videos, but the array only goes to ${TASK_MAX}: videos $(( TASK_MAX + 1 )) to $(( N - 1 )) are not processed." >&2
     echo "Submit with: sbatch --array=0-$(( N - 1 )) submit_cluster.sh" >&2
+fi
 fi
 if (( TASK_ID >= N )); then
     echo "Task ${TASK_ID}: no video (only ${N} videos). Exiting."
