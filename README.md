@@ -118,15 +118,128 @@ grid density filter (10 × 10 px cells with ≥ `MIN_HITS` tips). For each frame
 
 ## 6. Running on the cluster
 
-`run_cluster.py` runs the **same pipeline** as `run_local.py`, but for **exactly one video**. So many videos can be processed in parallel at the same time. Which video is processed is given by the video **index** in the sorted list of input videos in `PATHS.INPUT` (stating with 0 for the first video).
+`run_cluster.py` runs the **same pipeline** as `run_local.py`, but for **exactly one video** and the job script `config/paths_cluster.py`, which starts one SLURM job per video. So many videos can be processed in parallel at the same time. Which video is processed is given by the video **index** in the sorted list of input videos in `PATHS.INPUT` (stating with 0 for the first video).
 
 Without `--index`, the script takes the index from the SLURM variable `SLURM_ARRAY_TASK_ID`. If it is started
 outside a SLURM job without `--index`, it stops with `Video index -1 not in 0..N`.
 
-### Options of `run_cluster.py`
+### 6.1 Once: get the code and the environment
+
+```bash
+ssh <user>@marvin.hpc.uni-bonn.de        
+cd ~
+git clone https://github.com/merlerupprecht/whiskertracking.git
+cd whiskertracking
+
+# uv (if not available yet): installs into ~/.local/bin
+curl -LsSf https://astral.sh/uv/install.sh | sh
+source ~/.bashrc
+
+module load CUDA
+uv sync --extra gpu                           # installs the exact versions from uv.lock + CuPy for the GPU
+```
+
+`--extra gpu` installs CuPy, which is only needed on the cluster (it is defined once in `pyproject.toml` with
+`uv add --optional gpu cupy-cuda12x`). Without CuPy everything still works, but runs on the cpu.
+
+Later updates of the code: `git pull` (and `uv sync --extra gpu` if dependencies changed).
+
+### 6.2 Once: data in the workspace
+
+Copy the videos from your own computer:
+
+```bash
+scp *.mp4 <user>@marvin.hpc.uni-bonn.de:/lustre/scratch/data/<user>-whiskertracking/videos/
+```
+
+Then enter these folders in `config/paths_cluster.py`:
+
+```python
+class PATHS:
+    INPUT = "/lustre/scratch/data/<user>-whiskertracking/videos"
+    OUTPUT = "/lustre/scratch/data/<user>-whiskertracking/output"
+```
+
+Copy the results you need back to your own computer.
+
+### 6.3 Check before submitting
+
+```bash
+cd ~/whiskertracking
+source .venv/bin/activate
+python run_cluster.py --count                 # number of videos found -> must not be 0
+```
+
+The videos are numbered 0 … N-1 in alphabetical order (array task 3 processes the 4th video).
+
+Look at the `#SBATCH` lines at the top of `submit_cluster.sh`:
+
+| Line | Meaning |
+|---|---|
+| `--partition=mlgpu_short` | Marvin A40 GPU nodes. `mlgpu_devel` (1 h) for tests, `mlgpu_medium` (1 d), `mlgpu_long` (7 d), `sgpu_*` (A100). On Bender: `A40devel`, `A40short`, `A40medium`, `A100*`. |
+| `--time=08:00:00` | Maximum run time of **one** video; must fit the time limit of the partition (`sinfo`). |
+| `--gres=gpu:1` | One GPU per job. For a CPU partition (e.g. `intelsr_short`) delete this line. |
+| `--cpus-per-task=8`, `--mem=32G` | CPU cores and memory per job. |
+| `--account=...` | Marvin only, if you have no default account (`sacctmgr modify user set defaultaccount=<NAME> where name=<YOU>`). |
+
+### 6.4 Submit
+
+```bash
+cd ~/whiskertracking
+source .venv/bin/activate
+mkdir -p logs                                 # SLURM does not create the log folder itself
+N=$(python run_cluster.py --count)
+sbatch --array=0-$((N - 1)) submit_cluster.sh
+```
+
+- `sbatch` options (`--array`, `--partition`, `--time`, …) go **before** the script name and override the
+  `#SBATCH` lines.
+- Arguments **after** the script name are passed on to `run_cluster.py`, e.g. only wall tracking and reach:
+  `sbatch --array=0-$((N - 1)) submit_cluster.sh --analysis wall reach`
+- Test with one video first: `sbatch --array=0 --partition=mlgpu_devel --time=01:00:00 submit_cluster.sh`
+- If the array is larger than the number of videos, the extra tasks simply exit. The highest index must be
+  below the cluster's `MaxArraySize` (`scontrol show config | grep -i maxarray`).
+
+### 6.5 Follow the jobs and check the results
+
+```bash
+squeue -u $USER                               # waiting (PD) and running (R) jobs
+scancel <jobid>                               # cancel all tasks of an array
+scancel <jobid>_3                             # cancel only task 3
+sacct -j <jobid> --format=JobID,State,Elapsed,MaxRSS   # status, run time and memory afterwards
+cat logs/<jobid>_3.out                        # output of task 3 (errors: logs/<jobid>_3.err)
+```
+
+Every log shows which node and gpu was used, and the line `wall backend: CUDA (...)` or `CPU (OpenCV)` tells
+whether the gpu was really used. The results are in `OUTPUT/<video>/whisker|wall|reach/`, as locally.
+
+Copy the results to your own computer (run this **on your own computer**):
+
+```bash
+scp -r <user>@marvin.hpc.uni-bonn.de:/lustre/scratch/data/<user>-whiskertracking/output ./data/
+```
+
+### 6.6 Notes
+
+- **Overlay videos** are switched off in `paths_cluster.py` (`WHISKER_VIDEO`, `WALL_VIDEO`), because they take a
+  lot of time and space. If switched on, they are written with the gpu encoder (NVENC) when the `ffmpeg` module
+  is available.
+- **Already finished videos:** with `OVERWRITE = False` in `params.py`, resubmitting skips everything that
+  already exists. Only failed or missing videos are then computed again.
+- **Comparing parameter sets:** the output folders do not contain the parameter values, so a second run
+  overwrites the first. For a second parameter set, copy `config/params.py` and `config/paths_cluster.py`
+  (with a different `OUTPUT` folder) and pass both:
+  `sbatch --array=0-$((N - 1)) submit_cluster.sh --params config/params_test.py --paths config/paths_cluster_test.py`
+
+---
+
+
+### 6.7 Options of `run_cluster.py`
 | Option | Meaning |
 |---|---|
 | `--index i` | process video number `i` (default: `SLURM_ARRAY_TASK_ID`) |
 | `--count` | only print the number of videos in `PATHS.INPUT` |
 | `--analysis whisker wall reach` | run only one of these analysis (default: `ANALYSIS` in `params.py`) |
 | `--paths`, `--params` | other config files (default: `config/paths_cluster.py`, `config/params.py`) |
+
+
