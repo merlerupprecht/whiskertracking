@@ -161,7 +161,9 @@ Later updates of the code: `git pull` (and `uv sync --extra gpu` if dependencies
 Copy the videos from your own computer:
 
 ```bash
-ssh <user>@marvin.hpc.uni-bonn.de "mkdir -p /lustre/scratch/data/<user>-whiskertracking/videos"
+# on the cluster, once: create a workspace (prints its path; check with ws_list, extend with ws_extend)
+ws_allocate whiskertracking 90
+mkdir -p /lustre/scratch/data/<user>-whiskertracking/videos
 scp *.mp4 <user>@marvin.hpc.uni-bonn.de:/lustre/scratch/data/<user>-whiskertracking/videos/
 ```
 
