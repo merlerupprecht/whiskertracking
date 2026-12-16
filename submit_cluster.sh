@@ -9,7 +9,7 @@
 #SBATCH --partition=mlgpu_short          # Marvin A40 GPU nodes; alternatives: mlgpu_devel (1 h, for tests),
                                          # mlgpu_medium (1 d), mlgpu_long (7 d), sgpu_* (A100);
                                          # on Bender: A40devel / A40short / A40medium / A100*
-#SBATCH --gres=gpu:1                     # one GPU per task (remove for a CPU partition, e.g. intelsr_short)
+#SBATCH --gres=gpu:1                     # one GPU per task (gpu:a40:1 to be explicit; remove for a CPU partition, e.g. intelsr_short)
 #SBATCH --array=0-99                     # default; better give the exact range when submitting:
                                          #   sbatch --array=0-<N-1> submit_cluster.sh
 ##SBATCH --account=mygroup               # Marvin only, if you have no default account
@@ -37,10 +37,24 @@ export MKL_NUM_THREADS="$OMP_NUM_THREADS"
 
 # does this task have a video?
 TASK_ID="${SLURM_ARRAY_TASK_ID:-0}"
-N=$(python run_cluster.py --count)
+TASK_MAX="${SLURM_ARRAY_TASK_MAX:-$TASK_ID}"
+N=$(python run_cluster.py "$@" --count)  # "$@": counts in the same input folder if --paths is given
+if (( N == 0 )); then
+    echo "No videos found: check PATHS.INPUT in the paths file" >&2
+    exit 1
+fi
+if (( TASK_ID == 0 && N > TASK_MAX + 1 )); then
+    echo "WARNING: ${N} videos, but the array only goes to ${TASK_MAX}: videos ${TASK_MAX}+1 to $(( N - 1 )) are not processed." >&2
+    echo "Submit with: sbatch --array=0-$(( N - 1 )) submit_cluster.sh" >&2
+fi
 if (( TASK_ID >= N )); then
     echo "Task ${TASK_ID}: no video (only ${N} videos). Exiting."
     exit 0
+fi
+
+# Slurm sets CUDA_VISIBLE_DEVICES for --gres=gpu; fallback so tasks on one node do not share a gpu
+if [[ -z "${CUDA_VISIBLE_DEVICES:-}" ]]; then
+    export CUDA_VISIBLE_DEVICES="${SLURM_LOCALID:-0}"
 fi
 
 echo "Node $(hostname), task ${TASK_ID} of ${N}, CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-none}"
